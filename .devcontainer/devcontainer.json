@@ -1,0 +1,37 @@
+{
+  "name": "AI Software Factory (${localWorkspaceFolderBasename})",
+  "build": {
+    "dockerfile": "../../factory-engine/.devcontainer/Dockerfile",
+    "context": "../../factory-engine/.devcontainer",
+    "target": "runtime",
+    "args": {
+      "INSTALL_JAVA": "false",
+      "INSTALL_PYTHON": "false",
+      "INSTALL_GO": "false",
+      "INSTALL_RUST": "true"
+    }
+  },
+  "workspaceMount": "source=${localWorkspaceFolderBasename}-workspace,target=/workspace,type=volume",
+  "workspaceFolder": "/workspace",
+  "mounts": [
+    "source=${localWorkspaceFolder},target=/repo,type=bind,readonly",
+    "source=${localWorkspaceFolder}/../factory-engine,target=/opt/factory,type=bind,readonly",
+    "source=${localWorkspaceFolderBasename}-outbox,target=/outbox,type=volume",
+    "source=factory-agy-cli,target=/home/vscode/.gemini/antigravity-cli,type=volume",
+    "source=factory-agy-config,target=/home/vscode/.config/antigravity,type=volume"
+  ],
+  "remoteUser": "vscode",
+  "runArgs": [
+    "--cap-drop=ALL",
+    "--cap-add=CHOWN",
+    "--cap-add=SETUID",
+    "--cap-add=SETGID",
+    "--cap-add=AUDIT_WRITE",
+    "--pids-limit=512"
+  ],
+  "postStartCommand": "/opt/factory/bin/setup-workspace.sh /repo /workspace",
+  "containerEnv": {
+    "FACTORY_HOME": "/opt/factory",
+    "FACTORY_OUTBOX_DIR": "/outbox"
+  }
+}
