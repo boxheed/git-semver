@@ -32,3 +32,4 @@
 - Place unit/integration tests in `src/` or `tests/`. Black-box acceptance tests in `tests/acceptance/*.sh` must operate on isolated temporary Git repositories created with `mktemp -d` and never mutate the project clone.
 - Use Conventional Commits (`<type>(<scope>): <imperative summary>`) with a concise bullet body explaining *why* and `Refs: WO-XXX` when working on a Work Order.
 - During `/factory-build`, never edit protected paths (`AGENTS.md`, `docs/work-orders/`, `docs/adrs/`, `scripts/`, `tests/acceptance/`, `.github/`, `docs/wiki/`, `.githooks/`, `.agents/`, `.devcontainer/`, `metrics/`, `.gitattributes`, `.gitmodules`).
+- Zero external crate dependencies: keep [dependencies] in `Cargo.toml` empty; use Rust `std` only and invoke `git` via `std::process::Command`
