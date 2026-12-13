@@ -1,0 +1,7 @@
+[package]
+name = "git-semver"
+version = "0.1.0"
+edition = "2021"
+description = "Semantic Versioning 2.0.0 CLI tool"
+
+[dependencies]
