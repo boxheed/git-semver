@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Isolate test setup git commands from any ambient git env vars
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+# Isolate test setup git commands and release script from any ambient git/CI env vars
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES CI
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export CARGO_TARGET_DIR="/tmp/cargo-target-$(id -u)"
@@ -351,17 +351,17 @@ run_expect_fail "arg-empty-build" "$RELEASE_SH" --repo "$VAL_REPO" --build ""
 run_expect_fail "arg-empty-targets" "$RELEASE_SH" --repo "$VAL_REPO" --targets ""
 run_expect_fail "arg-trailing-comma-targets" "$RELEASE_SH" --repo "$VAL_REPO" --targets "${HOST_TRIPLE},"
 run_expect_fail "arg-leading-comma-targets" "$RELEASE_SH" --repo "$VAL_REPO" --targets ",${HOST_TRIPLE}"
-run_expect_fail "arg-nonexistent-repo" "$RELEASE_SH" --repo "$TMP_DIR/does-not-exist"
+run_expect_fail "arg-nonexistent-repo" "$RELEASE_SH" --allow-local-tag --repo "$TMP_DIR/does-not-exist"
 
 NO_CARGO_REPO="$TMP_DIR/no-cargo-repo"
 mkdir -p "$NO_CARGO_REPO"
 git -C "$NO_CARGO_REPO" init -q
-run_expect_fail "arg-repo-no-cargo-toml" "$RELEASE_SH" --repo "$NO_CARGO_REPO"
+run_expect_fail "arg-repo-no-cargo-toml" "$RELEASE_SH" --allow-local-tag --repo "$NO_CARGO_REPO"
 
 # Adversarial: unsafe --prefix values containing /, \, or ..
-run_expect_fail "unsafe-prefix-slash" env GIT_SEMVER_BIN="$BIN" "$RELEASE_SH" --repo "$VAL_REPO" --prefix "release/"
-run_expect_fail "unsafe-prefix-backslash" env GIT_SEMVER_BIN="$BIN" "$RELEASE_SH" --repo "$VAL_REPO" --prefix 'v\1'
-run_expect_fail "unsafe-prefix-dotdot" env GIT_SEMVER_BIN="$BIN" "$RELEASE_SH" --repo "$VAL_REPO" --prefix "..v"
+run_expect_fail "unsafe-prefix-slash" env GIT_SEMVER_BIN="$BIN" "$RELEASE_SH" --allow-local-tag --repo "$VAL_REPO" --prefix "release/"
+run_expect_fail "unsafe-prefix-backslash" env GIT_SEMVER_BIN="$BIN" "$RELEASE_SH" --allow-local-tag --repo "$VAL_REPO" --prefix 'v\1'
+run_expect_fail "unsafe-prefix-dotdot" env GIT_SEMVER_BIN="$BIN" "$RELEASE_SH" --allow-local-tag --repo "$VAL_REPO" --prefix "..v"
 
 if [[ -n "$(git -C "$VAL_REPO" tag -l)" || -d "$VAL_REPO/dist" ]]; then
   fail_case "arg-validation-no-side-effects" "argument/prefix validation created tags or dist/"
@@ -431,7 +431,7 @@ fi
 NO_BUMP_REPO="$TMP_DIR/no-bump-repo"
 init_cargo_git_repo "$NO_BUMP_REPO"
 commit_all "$NO_BUMP_REPO" "chore: initial chores only"
-run_expect_fail "no-bump-chore-only" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --repo "$NO_BUMP_REPO"
+run_expect_fail "no-bump-chore-only" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --allow-local-tag --repo "$NO_BUMP_REPO"
 if [[ -n "$(git -C "$NO_BUMP_REPO" tag -l)" || -d "$NO_BUMP_REPO/dist" ]]; then
   fail_case "no-bump-no-side-effects" "created tag or dist/"
 else
@@ -443,12 +443,12 @@ EXISTING_TAG_REPO="$TMP_DIR/existing-tag-repo"
 init_cargo_git_repo "$EXISTING_TAG_REPO"
 commit_all "$EXISTING_TAG_REPO" "feat: v0.1.0 work"
 git -C "$EXISTING_TAG_REPO" tag -a "v0.1.0" -m "Release v0.1.0"
-run_expect_fail "already-tagged-head" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --repo "$EXISTING_TAG_REPO"
+run_expect_fail "already-tagged-head" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --allow-local-tag --repo "$EXISTING_TAG_REPO"
 
 # Tag exists for computed next version (e.g., tag v0.2.0 already exists elsewhere or on HEAD)
 commit_touch "$EXISTING_TAG_REPO" "a.txt" "feat: next feature"
 git -C "$EXISTING_TAG_REPO" tag -a "v0.2.0" -m "Pre-existing v0.2.0"
-run_expect_fail "existing-next-tag" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --repo "$EXISTING_TAG_REPO"
+run_expect_fail "existing-next-tag" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --allow-local-tag --repo "$EXISTING_TAG_REPO"
 if [[ -d "$EXISTING_TAG_REPO/dist" ]]; then
   fail_case "existing-tag-no-dist" "dist/ created on existing tag failure"
 else
@@ -458,7 +458,7 @@ fi
 # Pre-existing <out-dir>/<tag>
 PREEXIST_OUT="$TMP_DIR/preexist-out"
 mkdir -p "$PREEXIST_OUT/v0.1.0"
-run_expect_fail "preexisting-out-dir" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --repo "$VAL_REPO" --out-dir "$PREEXIST_OUT"
+run_expect_fail "preexisting-out-dir" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" "$RELEASE_SH" --allow-local-tag --repo "$VAL_REPO" --out-dir "$PREEXIST_OUT"
 if [[ -n "$(git -C "$VAL_REPO" tag -l)" ]]; then
   fail_case "preexisting-out-no-tag" "tag created when out-dir/tag already existed"
 else
@@ -466,7 +466,7 @@ else
 fi
 
 # Uninstalled explicit --targets fails before verification/build/tagging
-run_expect_fail "uninstalled-target" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" RUSTUP_BIN="" "$RELEASE_SH" --repo "$VAL_REPO" --targets "aarch64-apple-darwin"
+run_expect_fail "uninstalled-target" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$NOOP_CARGO" RUSTUP_BIN="" "$RELEASE_SH" --allow-local-tag --repo "$VAL_REPO" --targets "aarch64-apple-darwin"
 if [[ -n "$(git -C "$VAL_REPO" tag -l)" || -d "$VAL_REPO/dist" ]]; then
   fail_case "uninstalled-target-no-side-effects" "created tag or dist/"
 else
@@ -483,14 +483,14 @@ echo "untracked" > "$DIRTY_REPO/UNTRACKED.txt"
 STUB_CARGO_OK="$TMP_DIR/stub-cargo-ok"
 make_stub_cargo "$STUB_CARGO_OK" "" "$TMP_DIR/stub-ok.log"
 
-run_expect_fail "dirty-without-allow-dirty" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_CARGO_OK" "$RELEASE_SH" --repo "$DIRTY_REPO"
+run_expect_fail "dirty-without-allow-dirty" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_CARGO_OK" "$RELEASE_SH" --allow-local-tag --repo "$DIRTY_REPO"
 if [[ -n "$(git -C "$DIRTY_REPO" tag -l)" || -d "$DIRTY_REPO/dist" ]]; then
   fail_case "dirty-no-side-effects" "created tag or dist/ when dirty"
 else
   pass_case
 fi
 
-if GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_CARGO_OK" RUSTUP_BIN="" "$RELEASE_SH" --repo "$DIRTY_REPO" --allow-dirty >"$TMP_DIR/dirty-ok.out" 2>"$TMP_DIR/dirty-ok.err"; then
+if GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_CARGO_OK" RUSTUP_BIN="" "$RELEASE_SH" --allow-local-tag --repo "$DIRTY_REPO" --allow-dirty >"$TMP_DIR/dirty-ok.out" 2>"$TMP_DIR/dirty-ok.err"; then
   if [[ "$(git -C "$DIRTY_REPO" tag -l)" == "v0.1.0" && -f "$DIRTY_REPO/dist/v0.1.0/SHA256SUMS" ]]; then
     pass_case
   else
@@ -509,7 +509,7 @@ for fail_stage in fmt clippy test build; do
   commit_all "$RB_REPO" "feat: rollback test $fail_stage"
   STUB_FAIL="$TMP_DIR/stub-fail-$fail_stage"
   make_stub_cargo "$STUB_FAIL" "$fail_stage"
-  run_expect_nonzero "rollback-$fail_stage" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_FAIL" RUSTUP_BIN="" "$RELEASE_SH" --repo "$RB_REPO"
+  run_expect_nonzero "rollback-$fail_stage" env GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_FAIL" RUSTUP_BIN="" "$RELEASE_SH" --allow-local-tag --repo "$RB_REPO"
   if [[ -n "$(git -C "$RB_REPO" tag -l)" || -d "$RB_REPO/dist/v0.1.0" ]]; then
     fail_case "rollback-$fail_stage:clean" "left tag or dist/v0.1.0 behind on $fail_stage failure"
   else
@@ -529,7 +529,7 @@ SPACE_OUT="$TMP_DIR/out dir with spaces"
 EXPECTED_TAG="$( "$BIN" next --repo "$FWD_REPO" --pre rc.1 --build sha.99 --json | jq -r '.next' )"
 
 if GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_CARGO_OK" RUSTUP_BIN="" \
-  "$RELEASE_SH" --repo "$FWD_REPO" --out-dir "$SPACE_OUT" --pre rc.1 --build sha.99 --prefix "" --lightweight >"$TMP_DIR/fwd.out" 2>"$TMP_DIR/fwd.err"; then
+  "$RELEASE_SH" --allow-local-tag --repo "$FWD_REPO" --out-dir "$SPACE_OUT" --pre rc.1 --build sha.99 --prefix "" --lightweight >"$TMP_DIR/fwd.out" 2>"$TMP_DIR/fwd.err"; then
   fwd_ok=1
   if [[ "$(git -C "$FWD_REPO" tag -l)" != "$EXPECTED_TAG" ]]; then
     fail_case "fwd:tag-name" "expected tag '$EXPECTED_TAG', got '$(git -C "$FWD_REPO" tag -l)'"
@@ -578,7 +578,7 @@ STUB_RUSTUP="$TMP_DIR/stub-rustup"
 make_stub_rustup "$STUB_RUSTUP" "$HOST_TRIPLE" "x86_64-pc-windows-gnu"
 
 if GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_CARGO_OK" RUSTUP_BIN="$STUB_RUSTUP" \
-  "$RELEASE_SH" --repo "$WIN_REPO" --targets "x86_64-pc-windows-gnu" >"$TMP_DIR/win.out" 2>"$TMP_DIR/win.err"; then
+  "$RELEASE_SH" --allow-local-tag --repo "$WIN_REPO" --targets "x86_64-pc-windows-gnu" >"$TMP_DIR/win.out" 2>"$TMP_DIR/win.err"; then
   win_stage="$WIN_REPO/dist/v0.1.0"
   win_zip="$win_stage/git-semver-v0.1.0-x86_64-pc-windows-gnu.zip"
   if [[ ! -f "$win_zip" ]]; then
@@ -610,7 +610,7 @@ init_cargo_git_repo "$WIN_FALLBACK_REPO"
 commit_all "$WIN_FALLBACK_REPO" "feat: windows tar fallback"
 
 if PATH="$NO_ZIP_BIN" GIT_SEMVER_BIN="$BIN" CARGO_BIN="$STUB_CARGO_OK" RUSTUP_BIN="$STUB_RUSTUP" \
-  "$RELEASE_SH" --repo "$WIN_FALLBACK_REPO" --targets "x86_64-pc-windows-gnu" >"$TMP_DIR/win-fb.out" 2>"$TMP_DIR/win-fb.err"; then
+  "$RELEASE_SH" --allow-local-tag --repo "$WIN_FALLBACK_REPO" --targets "x86_64-pc-windows-gnu" >"$TMP_DIR/win-fb.out" 2>"$TMP_DIR/win-fb.err"; then
   fb_stage="$WIN_FALLBACK_REPO/dist/v0.1.0"
   fb_tgz="$fb_stage/git-semver-v0.1.0-x86_64-pc-windows-gnu.tar.gz"
   if [[ -f "$fb_tgz" && -s "$TMP_DIR/win-fb.err" ]] && (cd "$fb_stage" && sha256sum -c SHA256SUMS >/dev/null); then
@@ -635,7 +635,7 @@ commit_all "$E2E_REPO" "feat: real host release build"
 git -C "$E2E_REPO" remote add origin "$E2E_REMOTE"
 cargo_toml_before="$(cat "$E2E_REPO/Cargo.toml")"
 
-if GIT_SEMVER_BIN="$BIN" RUSTUP_BIN="" "$RELEASE_SH" --repo "$E2E_REPO" >"$TMP_DIR/e2e.out" 2>"$TMP_DIR/e2e.err"; then
+if GIT_SEMVER_BIN="$BIN" RUSTUP_BIN="" "$RELEASE_SH" --allow-local-tag --repo "$E2E_REPO" >"$TMP_DIR/e2e.out" 2>"$TMP_DIR/e2e.err"; then
   e2e_ok=1
   if [[ "$(cat "$E2E_REPO/Cargo.toml")" != "$cargo_toml_before" ]]; then
     fail_case "e2e:cargo-toml-unchanged" "Cargo.toml was modified by release.sh"

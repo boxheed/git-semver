@@ -13,10 +13,8 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(label: &str) -> Self {
         let id = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "git-semver-rel-{label}-{}-{id}",
-            std::process::id()
-        ));
+        let name = format!("git-semver-rel-{label}-{}-{id}", std::process::id());
+        let path = std::env::temp_dir().join(name);
         fs::create_dir_all(&path).expect("failed to create temp dir");
         Self(path)
     }
@@ -81,21 +79,27 @@ impl StubEnv {
         envs.extend_from_slice(extra_envs);
         run_release(&args, &envs)
     }
+
+    fn run_local(&self, repo: &Path, extra: &[&str]) -> Output {
+        let mut args = vec!["--allow-local-tag"];
+        args.extend_from_slice(extra);
+        self.run(repo, &args, &[])
+    }
 }
 
 fn git_out(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_INDEX_FILE")
+    let mut cmd = Command::new("git");
+    for k in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
+        cmd.env_remove(k);
+    }
+    let out = cmd
         .args(["-C", dir.to_str().unwrap()])
         .args(args)
         .output()
         .unwrap();
     assert!(
         out.status.success(),
-        "git {:?} failed: {}",
-        args,
+        "git {args:?}: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
@@ -103,13 +107,14 @@ fn git_out(dir: &Path, args: &[&str]) -> String {
 
 fn init_git_repo(label: &str) -> TempDir {
     let repo = TempDir::new(label);
-    for cmd in [
-        &["init", "--initial-branch=main"][..],
+    let cmds: &[&[&str]] = &[
+        &["init", "--initial-branch=main"],
         &["config", "user.name", "Release Tester"],
         &["config", "user.email", "rel@example.com"],
         &["config", "commit.gpgsign", "false"],
         &["config", "tag.gpgsign", "false"],
-    ] {
+    ];
+    for cmd in cmds {
         git_out(repo.path(), cmd);
     }
     fs::write(repo.path().join(".gitignore"), "dist/\n").unwrap();
@@ -129,12 +134,11 @@ fn empty_commit(dir: &Path, msg: &str) {
 }
 
 fn list_tags(dir: &Path) -> Vec<String> {
-    let out = git_out(dir, &["tag", "--list"]);
-    if out.is_empty() {
-        Vec::new()
-    } else {
-        out.lines().map(str::to_owned).collect()
-    }
+    git_out(dir, &["tag", "--list"])
+        .lines()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 fn host_triple() -> String {
@@ -158,8 +162,9 @@ fn write_exec(path: &Path, body: &str) {
 fn run_release(args: &[&str], envs: &[(&str, &str)]) -> Output {
     let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools/release.sh");
     let mut cmd = Command::new(script);
-    cmd.args(args);
-    cmd.env("GIT_SEMVER_BIN", env!("CARGO_BIN_EXE_git-semver"));
+    cmd.args(args)
+        .env_remove("CI")
+        .env("GIT_SEMVER_BIN", env!("CARGO_BIN_EXE_git-semver"));
     for (k, v) in envs {
         cmd.env(k, v);
     }
@@ -168,20 +173,17 @@ fn run_release(args: &[&str], envs: &[(&str, &str)]) -> Output {
 
 fn assert_ok(out: &Output, ctx: &str) -> String {
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-    assert!(
-        out.status.success(),
-        "expected success ({ctx}): stdout={stdout} stderr={stderr}"
-    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "ok ({ctx}): {stdout} {stderr}");
     stdout
 }
 
 fn assert_err(out: &Output, ctx: &str) {
-    let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
         !out.status.success(),
-        "expected failure ({ctx}), stdout={stdout}"
+        "err ({ctx}): {}",
+        String::from_utf8_lossy(&out.stdout)
     );
     assert!(
         stderr.contains("error:"),
@@ -244,10 +246,17 @@ fn zip_entry_names(zip_path: &Path) -> Vec<String> {
         .collect()
 }
 
+fn assert_no_side_effects(repo: &Path, stub: Option<&StubEnv>) {
+    assert!(list_tags(repo).is_empty(), "expected no tags");
+    assert!(!repo.join("dist").exists(), "expected no dist dir");
+    if let Some(s) = stub {
+        assert!(!s.log.exists(), "expected zero cargo invocations");
+    }
+}
+
 #[test]
 fn help_and_argument_validation() {
-    let opts =
-        "--repo --out-dir --pre --build --prefix --lightweight --allow-dirty --dry-run --targets";
+    let opts = "--repo --out-dir --pre --build --prefix --lightweight --allow-dirty --allow-local-tag --dry-run --targets";
     for flag in ["--help", "-h"] {
         let out = run_release(&[flag], &[]);
         let stdout = assert_ok(&out, flag);
@@ -256,24 +265,40 @@ fn help_and_argument_validation() {
             assert!(stdout.contains(opt), "missing {opt}");
         }
     }
-    let bad: &[&[&str]] = &[
-        &["--unknown"],
-        &["positional"],
-        &["--dry-run", "--dry-run"],
-        &["--repo"],
-        &["--repo="],
-        &["--out-dir="],
-        &["--pre="],
-        &["--pre", "--dry-run"],
-        &["--build="],
-        &["--targets="],
-        &["--targets", "a,,b"],
-        &["--targets", ",a"],
-        &["--targets", "a,"],
-    ];
-    for args in bad {
-        assert_err(&run_release(args, &[]), &format!("{args:?}"));
+    let bad = "--unknown|--dry-run --dry-run|--allow-local-tag --allow-local-tag|positional|\
+        --repo|--repo=|--out-dir=|--pre=|--pre --dry-run|--build=|--targets=|\
+        --targets a,,b|--targets ,a|--targets a,";
+    for case in bad.split('|') {
+        let args: Vec<&str> = case.split_whitespace().collect();
+        assert_err(&run_release(&args, &[]), case);
     }
+}
+
+#[test]
+fn local_guardrail_blocks_unflagged_release_and_allows_ci_or_flag() {
+    let repo = init_cargo_repo("guardrail", "feat: guarded release");
+    let stub = StubEnv::new("guardrail-stub", "", None);
+
+    for envs in [&[][..], &[("CI", "false")][..]] {
+        let out = stub.run(repo.path(), &[], envs);
+        assert_err(&out, "local guardrail");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains("--dry-run") && stderr.contains("--allow-local-tag"));
+        assert_no_side_effects(repo.path(), Some(&stub));
+    }
+
+    assert_ok(&stub.run(repo.path(), &["--dry-run"], &[]), "local dry-run");
+    assert_ok(&stub.run_local(repo.path(), &["--dry-run"]), "dry+flag");
+    assert_no_side_effects(repo.path(), Some(&stub));
+
+    assert_ok(&stub.run(repo.path(), &[], &[("CI", "true")]), "CI=true");
+    assert_eq!(list_tags(repo.path()), vec!["v0.1.0"]);
+    assert!(repo.path().join("dist/v0.1.0/SHA256SUMS").is_file());
+
+    empty_commit(repo.path(), "feat: explicit local release");
+    assert_ok(&stub.run_local(repo.path(), &[]), "allow-local-tag");
+    assert_eq!(list_tags(repo.path()), vec!["v0.1.0", "v0.2.0"]);
+    assert!(repo.path().join("dist/v0.2.0/SHA256SUMS").is_file());
 }
 
 #[test]
@@ -286,11 +311,7 @@ fn dry_run_plans_release_without_side_effects() {
     assert!(stdout.contains(&format!("PLAN {host}")));
     assert!(stdout.contains("SKIP aarch64-apple-darwin (not installed)"));
     assert!(stdout.contains("# Release v0.1.0") && stdout.contains("initial engine"));
-    assert!(
-        list_tags(repo.path()).is_empty()
-            && !repo.path().join("dist").exists()
-            && !stub.log.exists()
-    );
+    assert_no_side_effects(repo.path(), Some(&stub));
 }
 
 #[test]
@@ -298,12 +319,12 @@ fn no_bump_and_existing_tag_fail_without_side_effects() {
     let stub = StubEnv::new("nobump-stub", "", None);
 
     let chore_repo = init_cargo_repo("chore-only", "chore: bootstrap");
-    assert_err(&stub.run(chore_repo.path(), &[], &[]), "chore-only");
-    assert!(list_tags(chore_repo.path()).is_empty() && !chore_repo.path().join("dist").exists());
+    assert_err(&stub.run_local(chore_repo.path(), &[]), "chore-only");
+    assert_no_side_effects(chore_repo.path(), None);
 
     let tagged_repo = init_cargo_repo("tagged", "feat: launch");
     git_out(tagged_repo.path(), &["tag", "v0.1.0"]);
-    assert_err(&stub.run(tagged_repo.path(), &[], &[]), "tagged");
+    assert_err(&stub.run_local(tagged_repo.path(), &[]), "tagged");
     assert_eq!(list_tags(tagged_repo.path()), vec!["v0.1.0"]);
     assert!(!tagged_repo.path().join("dist").exists());
 
@@ -313,7 +334,7 @@ fn no_bump_and_existing_tag_fail_without_side_effects() {
     empty_commit(collide_repo.path(), "chore: side");
     git_out(collide_repo.path(), &["tag", "v0.1.0"]);
     git_out(collide_repo.path(), &["checkout", "main"]);
-    assert_err(&stub.run(collide_repo.path(), &[], &[]), "tag collision");
+    assert_err(&stub.run_local(collide_repo.path(), &[]), "tag collision");
     assert!(!collide_repo.path().join("dist").exists() && !stub.log.exists());
 }
 
@@ -323,13 +344,10 @@ fn dirty_tree_requires_allow_dirty() {
     fs::write(repo.path().join("untracked.txt"), "dirty\n").unwrap();
     let stub = StubEnv::new("dirty-stub", "", None);
 
-    assert_err(&stub.run(repo.path(), &[], &[]), "dirty");
-    assert!(list_tags(repo.path()).is_empty() && !repo.path().join("dist").exists());
+    assert_err(&stub.run_local(repo.path(), &[]), "dirty");
+    assert_no_side_effects(repo.path(), None);
 
-    assert_ok(
-        &stub.run(repo.path(), &["--allow-dirty"], &[]),
-        "allow-dirty",
-    );
+    assert_ok(&stub.run_local(repo.path(), &["--allow-dirty"]), "dirty ok");
     assert_eq!(list_tags(repo.path()), vec!["v0.1.0"]);
     assert!(repo.path().join("dist/v0.1.0/SHA256SUMS").is_file());
 }
@@ -339,10 +357,9 @@ fn verification_and_build_failures_leave_zero_tags_or_artifacts() {
     for fail_step in ["clippy", "test", "build"] {
         let repo = init_cargo_repo(&format!("fail-{fail_step}"), "feat: ship");
         let stub = StubEnv::new(&format!("fail-stub-{fail_step}"), fail_step, None);
-        assert!(
-            !stub.run(repo.path(), &[], &[]).status.success(),
-            "{fail_step} must fail"
-        );
+        let out = stub.run_local(repo.path(), &[]);
+        assert!(!out.status.success(), "{fail_step} must fail");
+        assert!(stub.log.exists(), "{fail_step} must reach cargo");
         assert!(list_tags(repo.path()).is_empty() && !repo.path().join("dist/v0.1.0").exists());
     }
 }
@@ -358,7 +375,7 @@ fn full_release_with_sysroot_fallback_and_tag_options() {
         &stub.run(
             repo.path(),
             &[],
-            &[("GIT_DIR", "/nonexistent-ambient-git-dir")],
+            &[("CI", "true"), ("GIT_DIR", "/nonexistent-ambient-git-dir")],
         ),
         "sysroot release",
     );
@@ -382,14 +399,8 @@ fn full_release_with_sysroot_fallback_and_tag_options() {
     verify_sha256sums(&stage);
 
     empty_commit(repo.path(), "feat: pre-release feature");
-    assert_ok(
-        &stub.run(
-            repo.path(),
-            &["--pre=rc", "--build=b42", "--prefix=", "--lightweight"],
-            &[],
-        ),
-        "lightweight pre/build empty prefix",
-    );
+    let opts = ["--pre=rc", "--build=b42", "--prefix=", "--lightweight"];
+    assert_ok(&stub.run_local(repo.path(), &opts), "pre/build/lightweight");
     let tag = "0.2.0-rc.1+b42";
     assert_eq!(git_out(repo.path(), &["cat-file", "-t", tag]), "commit");
     verify_sha256sums(&repo.path().join("dist").join(tag));
@@ -401,20 +412,16 @@ fn explicit_targets_windows_zip_and_unsafe_paths() {
     let repo = init_cargo_repo("win-zip", "feat: windows support");
     let stub = StubEnv::new("win-stub", "", Some(&[&host, "x86_64-pc-windows-gnu"]));
 
-    assert_err(
-        &stub.run(repo.path(), &["--targets", "aarch64-apple-darwin"], &[]),
-        "uninstalled target",
-    );
-    assert_err(
-        &stub.run(repo.path(), &["--prefix", "releases/"], &[]),
-        "unsafe prefix",
-    );
+    for (args, ctx) in [
+        (&["--targets", "aarch64-apple-darwin"][..], "uninstalled"),
+        (&["--prefix", "releases/"][..], "unsafe prefix"),
+    ] {
+        assert_err(&stub.run_local(repo.path(), args), ctx);
+    }
     assert!(!stub.log.exists(), "cargo must not run on preflight error");
 
-    assert_ok(
-        &stub.run(repo.path(), &["--targets", "x86_64-pc-windows-gnu"], &[]),
-        "windows zip",
-    );
+    let win = ["--targets", "x86_64-pc-windows-gnu"];
+    assert_ok(&stub.run_local(repo.path(), &win), "windows zip");
     let stage = repo.path().join("dist/v0.1.0");
     let zip_path = stage.join("git-semver-v0.1.0-x86_64-pc-windows-gnu.zip");
     assert!(zip_path.is_file());
@@ -425,10 +432,7 @@ fn explicit_targets_windows_zip_and_unsafe_paths() {
 
     empty_commit(repo.path(), "feat: next release");
     fs::create_dir_all(repo.path().join("dist/v0.2.0")).unwrap();
-    assert_err(
-        &stub.run(repo.path(), &["--targets", "x86_64-pc-windows-gnu"], &[]),
-        "existing out dir",
-    );
+    assert_err(&stub.run_local(repo.path(), &win), "existing out dir");
     assert_eq!(list_tags(repo.path()), vec!["v0.1.0"]);
 }
 
@@ -438,29 +442,18 @@ fn end_to_end_real_host_cargo_build() {
     let repo = init_git_repo("e2e-real");
     let target_dir = TempDir::new("e2e-target");
     fs::create_dir_all(repo.path().join("src")).unwrap();
-    fs::write(
-        repo.path().join("Cargo.lock"),
-        "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = \"git-semver\"\nversion = \"0.1.0\"\n",
-    )
-    .unwrap();
-    fs::write(
-        repo.path().join("src/main.rs"),
-        "fn main() {\n    println!(\"git-semver-e2e-ok\");\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn smoke() {\n        assert_eq!(2 + 2, 4);\n    }\n}\n",
-    )
-    .unwrap();
+    let lock = "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = \"git-semver\"\nversion = \"0.1.0\"\n";
+    let main_rs = "fn main() {\n    println!(\"git-semver-e2e-ok\");\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn smoke() {\n        assert_eq!(2 + 2, 4);\n    }\n}\n";
+    fs::write(repo.path().join("Cargo.lock"), lock).unwrap();
+    fs::write(repo.path().join("src/main.rs"), main_rs).unwrap();
     git_out(repo.path(), &["add", "."]);
     git_out(repo.path(), &["commit", "-m", "feat: real host release"]);
 
-    assert_ok(
-        &run_release(
-            &["--repo", repo.path().to_str().unwrap()],
-            &[
-                ("RUSTUP_BIN", ""),
-                ("CARGO_TARGET_DIR", target_dir.path().to_str().unwrap()),
-            ],
-        ),
-        "real host e2e",
-    );
+    let repo_str = repo.path().to_str().unwrap();
+    let td_str = target_dir.path().to_str().unwrap();
+    let envs = [("RUSTUP_BIN", ""), ("CARGO_TARGET_DIR", td_str)];
+    let ok_args = ["--repo", repo_str, "--allow-local-tag"];
+    assert_ok(&run_release(&ok_args, &envs), "real host e2e");
     assert_eq!(list_tags(repo.path()), vec!["v0.1.0"]);
     assert_eq!(
         fs::read_to_string(repo.path().join("Cargo.toml")).unwrap(),
@@ -471,19 +464,22 @@ fn end_to_end_real_host_cargo_build() {
     verify_sha256sums(&stage);
     let extract_dir = TempDir::new("e2e-extract");
     let archive = stage.join(format!("git-semver-v0.1.0-{host}.tar.gz"));
-    let tar_out = Command::new("tar")
-        .arg("-xzf")
-        .arg(&archive)
-        .arg("-C")
-        .arg(extract_dir.path())
+    let tar_args = [
+        "-xzf",
+        archive.to_str().unwrap(),
+        "-C",
+        extract_dir.path().to_str().unwrap(),
+    ];
+    assert!(Command::new("tar")
+        .args(tar_args)
         .output()
-        .unwrap();
-    assert!(tar_out.status.success());
+        .unwrap()
+        .status
+        .success());
 
     let pkg = extract_dir.path().join(format!("git-semver-v0.1.0-{host}"));
-    assert!(fs::read_to_string(pkg.join("RELEASE_NOTES.md"))
-        .unwrap()
-        .contains("real host release"));
+    let notes = fs::read_to_string(pkg.join("RELEASE_NOTES.md")).unwrap();
+    assert!(notes.contains("real host release"));
     let bin_out = Command::new(pkg.join("git-semver")).output().unwrap();
     assert!(bin_out.status.success());
     assert_eq!(

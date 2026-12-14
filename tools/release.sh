@@ -60,11 +60,13 @@ Options:
   --prefix <str>       Tag prefix forwarded to git-semver tag (default: v; "" allowed)
   --lightweight        Create a lightweight tag instead of an annotated tag
   --allow-dirty        Allow releasing from a working tree with uncommitted changes
+  --allow-local-tag    Allow local tag creation outside CI (CI=true)
   --dry-run            Plan release, print target matrix and changelog preview, and exit
   --targets <csv>      Comma-separated Rust target triples to build (must be installed)
   -h, --help           Print help information
 
 Environment Overrides:
+  CI                   Set to true in CI to allow non-dry-run tagging without --allow-local-tag
   GIT_SEMVER_BIN       Path to pre-built git-semver binary (built from repo if unset)
   CARGO_BIN            Cargo executable (default: cargo)
   RUSTC_BIN            Rustc executable (default: rustc)
@@ -118,6 +120,7 @@ BUILD_VAL=""
 PREFIX_VAL=""
 LIGHTWEIGHT=false
 ALLOW_DIRTY=false
+ALLOW_LOCAL_TAG=false
 DRY_RUN=false
 TARGETS_RAW=""
 
@@ -128,6 +131,7 @@ seen_build=false
 seen_prefix=false
 seen_lightweight=false
 seen_allow_dirty=false
+seen_allow_local_tag=false
 seen_dry_run=false
 seen_targets=false
 
@@ -187,6 +191,10 @@ while (( $# > 0 )); do
       $seen_allow_dirty && die "duplicate '--allow-dirty' flag"
       seen_allow_dirty=true; ALLOW_DIRTY=true; shift
       ;;
+    --allow-local-tag)
+      $seen_allow_local_tag && die "duplicate '--allow-local-tag' flag"
+      seen_allow_local_tag=true; ALLOW_LOCAL_TAG=true; shift
+      ;;
     --dry-run)
       $seen_dry_run && die "duplicate '--dry-run' flag"
       seen_dry_run=true; DRY_RUN=true; shift
@@ -212,6 +220,10 @@ if $seen_targets; then
       REQUESTED_TARGETS+=("$part")
     fi
   done
+fi
+
+if ! $DRY_RUN && ! $ALLOW_LOCAL_TAG && [[ "${CI:-}" != "true" ]]; then
+  die "refusing to create a local release tag outside CI (CI=true); releases are published via merges to 'main' in GitHub Actions. Pass --dry-run to preview or --allow-local-tag to explicitly create a local tag."
 fi
 
 if $seen_repo; then
