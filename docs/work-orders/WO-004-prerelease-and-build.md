@@ -1,6 +1,6 @@
 # WO-004: Pre-Release (`--pre`) & Build Metadata (`--build`) Support
 
-- **Status:** Approved
+- **Status:** Done
 - **Branch:** `feat/wo-004-prerelease-and-build`
 
 ## Goal
@@ -99,8 +99,8 @@ Add SemVer 2.0.0 pre-release (`--pre <id>`) and build metadata (`--build <meta>`
 - Do not modify protected governance, script, or acceptance-test paths (`AGENTS.md`, `docs/work-orders/`, `docs/adrs/`, `scripts/`, `tests/acceptance/`, `.github/`, `docs/wiki/`, `.githooks/`, `.agents/`, `.devcontainer/`, `metrics/`, `.gitattributes`, `.gitmodules`) during `/factory-build`.
 
 ## Acceptance Criteria
-- [ ] Running `git-semver --help` and `git-semver -h` exits `0` with empty `stderr` and prints usage text to `stdout` documenting `[--pre <id>]` and `[--build <meta>]` on both `bump` and `next`.
-- [ ] Running `git-semver bump <major|minor|patch> <version>` with `--pre` and/or `--build` (in both space-separated and `=` forms, and in any flag order relative to positional arguments) prints the expected canonical SemVer 2.0.0 version to `stdout` with empty `stderr` and exits `0`:
+- [x] Running `git-semver --help` and `git-semver -h` exits `0` with empty `stderr` and prints usage text to `stdout` documenting `[--pre <id>]` and `[--build <meta>]` on both `bump` and `next`.
+- [x] Running `git-semver bump <major|minor|patch> <version>` with `--pre` and/or `--build` (in both space-separated and `=` forms, and in any flag order relative to positional arguments) prints the expected canonical SemVer 2.0.0 version to `stdout` with empty `stderr` and exits `0`:
   - Normal release + `--pre`: `bump patch 1.2.3 --pre rc` -> `1.2.4-rc.1`; `bump minor 1.2.3 --pre=beta` -> `1.3.0-beta.1`; `bump major v1.2.3+old --pre alpha.beta` -> `2.0.0-alpha.beta.1`; `bump --pre rc patch 1.2.3` -> `1.2.4-rc.1`.
   - Same-channel pre-release increment: `bump patch 1.2.4-rc.1 --pre rc` -> `1.2.4-rc.2`; `bump patch 1.2.4-rc.0 --pre rc` -> `1.2.4-rc.1`; `bump minor 1.2.0-rc.1 --pre rc` -> `1.2.0-rc.2`; `bump major 2.0.0-rc.1 --pre rc` -> `2.0.0-rc.2`; `bump patch 1.2.4-alpha.beta.1 --pre alpha.beta` -> `1.2.4-alpha.beta.2`.
   - Bare-channel advance: `bump patch 1.2.4-rc --pre rc` -> `1.2.4-rc.1`; `bump patch 1.2.4-alpha.beta --pre alpha.beta` -> `1.2.4-alpha.beta.1`.
@@ -109,22 +109,22 @@ Add SemVer 2.0.0 pre-release (`--pre <id>`) and build metadata (`--build <meta>`
   - Build metadata only (preserving WO-001 graduation/increment and stripping prior build metadata): `bump patch 1.2.3+old --build 001` -> `1.2.4+001`; `bump patch 1.2.3-rc.1+old --build=sha.001` -> `1.2.3+sha.001`.
   - Combined `--pre` and `--build` (stripping/replacing prior build metadata): `bump patch 1.2.4-rc.1+old --pre rc --build sha.01` -> `1.2.4-rc.2+sha.01`; `bump --build=20261214.001 minor 1.2.3 --pre=rc` -> `1.3.0-rc.1+20261214.001`; `bump patch 1.2.4-rc.1+old --pre rc` -> `1.2.4-rc.2`.
   - Leading-hyphen identifiers passed via `=` form: `bump patch 1.2.3 --pre=- --build=-1` -> `1.2.4--.1+-1`.
-- [ ] Running `git-semver next [--repo <path>] [--pre <id>] [--build <meta>]` (with space-separated or `=` forms in any flag order) against isolated Git repositories prints the expected canonical SemVer 2.0.0 version to `stdout` with empty `stderr` and exits `0`:
+- [x] Running `git-semver next [--repo <path>] [--pre <id>] [--build <meta>]` (with space-separated or `=` forms in any flag order) against isolated Git repositories prints the expected canonical SemVer 2.0.0 version to `stdout` with empty `stderr` and exits `0`:
   - Untagged repository with bumping commits: `fix:` + `--pre alpha` -> `0.0.1-alpha.1`; `feat:` + `--pre rc --build 001` -> `0.1.0-rc.1+001`; `feat!:` + `--build sha.1` -> `1.0.0+sha.1`.
   - Tagged normal release (`v1.2.3`) with commits since tag: `fix:` + `--pre rc` -> `1.2.4-rc.1`; `feat:` + `--pre beta --build 001` -> `1.3.0-beta.1+001`; breaking commit + `--pre rc` -> `2.0.0-rc.1`.
   - Tagged pre-release (`v1.2.0-rc.1+old`) with commits since tag: `fix:` + `--pre rc` -> `1.2.0-rc.2`; `feat:` + `--pre rc --build new.1` -> `1.2.0-rc.2+new.1`; `feat:` + `--pre beta` -> `1.2.0-beta.1`; `feat:` + `--build 001` (no `--pre`) -> `1.2.0+001`; breaking commit + `--pre rc` -> `2.0.0-rc.1`.
   - No-bump cases (`None`): unborn `HEAD`, tagged repo with zero commits since tag, or tagged repo with only non-bumping/non-conventional commits (e.g., `v1.2.3+old` or `v1.2.0-rc.1+old` followed only by `docs:`/`chore:`) with valid `--pre rc` and/or `--build sha.1` prints the current canonical version completely unchanged (`0.0.0`, `1.2.3+old`, or `1.2.0-rc.1+old`) without applying `--pre` or `--build`.
-- [ ] Running `git-semver bump` or `git-semver next` fails with a non-zero exit code, empty `stdout`, and a clear `error: ...` message on `stderr` for:
+- [x] Running `git-semver bump` or `git-semver next` fails with a non-zero exit code, empty `stdout`, and a clear `error: ...` message on `stderr` for:
   - Missing or empty flag values (`--pre`, `--pre=`, `--pre ""`, `--build`, `--build=`, `--build ""`).
   - Space-separated `--pre` or `--build` followed by a token starting with `-` (e.g., `bump patch 1.2.3 --pre --build`, `bump patch 1.2.3 --pre -h`, `next --build --repo .`).
   - Duplicate flags across space and `=` forms (`--pre a --pre b`, `--pre=a --pre=b`, `--pre a --pre=b`, `--build a --build=b`, `--repo a --repo=b`).
   - Invalid SemVer identifiers in `--pre` (e.g., `01`, `rc.01`, `.rc`, `rc.`, `a..b`, `rc_1`, `rc+1`, ` rc`, `18446744073709551616`) or `--build` (e.g., `.1`, `1.`, `a..b`, `build_1`, `a+b`, `build$1`, ` 001`), including on `next` when the repository has no bumping commits or an unborn `HEAD`.
   - Pre-release counter `u64::MAX` overflow (`bump patch 1.2.4-rc.18446744073709551615 --pre rc`, and `next --pre rc` on a repo tagged `v1.2.4-rc.18446744073709551615` with a `fix:` commit) and core component `u64::MAX` overflow with `--pre`.
   - Missing or extra positional arguments on `bump`, extra positional arguments on `next`, and unknown/unsupported flags (including `bump --help`, `bump -h`, `bump --repo .`, `next --help`, `next -h`, `next --json`, `current --pre rc`, `current --build 001`, `parse --pre rc 1.2.3`, `parse --build 001 1.2.3`).
-- [ ] Existing WO-001, WO-002, and WO-003 commands (`parse`, `bump` without flags, `current`, `next` without flags, `--version` / `-V`, `--help` / `-h`) continue to behave without regression.
-- [ ] `Cargo.toml` keeps `[dependencies]` empty, every source file under `src/` and test file under `tests/` is strictly under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
+- [x] Existing WO-001, WO-002, and WO-003 commands (`parse`, `bump` without flags, `current`, `next` without flags, `--version` / `-V`, `--help` / `-h`) continue to behave without regression.
+- [x] `Cargo.toml` keeps `[dependencies]` empty, every source file under `src/` and test file under `tests/` is strictly under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
 
 ## Verification
-- **`./scripts/verify.sh`:** Pending
-- **`/factory-qa` Verdict:** Pending
-- **`/factory-review` Verdict:** Pending
+- **`./scripts/verify.sh`:** PASS (4s) (commit `c0f00a6`)
+- **`/factory-qa` Verdict:** PASS (model: `gemini-4-hydrogen-high`)
+- **`/factory-review` Verdict:** APPROVE (model: `claude-sonnet-5-5-medium`)
