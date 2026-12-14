@@ -1,6 +1,6 @@
 # WO-003: Conventional Commits 1.0.0 Parser & `next` CLI Subcommand
 
-- **Status:** Approved
+- **Status:** Done
 - **Branch:** `feat/wo-003-conventional-commits`
 
 ## Goal
@@ -79,9 +79,9 @@ Add Conventional Commits 1.0.0 parsing and next-version calculation to `git-semv
 - Do not modify protected governance, script, or acceptance-test paths (`AGENTS.md`, `docs/work-orders/`, `docs/adrs/`, `scripts/`, `tests/acceptance/`, `.github/`, `docs/wiki/`, `.githooks/`, `.agents/`, `.devcontainer/`, `metrics/`, `.gitattributes`, `.gitmodules`).
 
 ## Acceptance Criteria
-- [ ] Running `git-semver --help` and `git-semver -h` exits `0` with empty `stderr` and prints usage text to `stdout` documenting `next`, `current`, `--repo`, `parse`, and `bump`.
-- [ ] Running `git-semver next` inside a valid Git repository (without `--repo`) defaults to the current working directory (`.`), computes the next canonical SemVer version, prints it to `stdout` with empty `stderr`, and exits `0`.
-- [ ] Running `git-semver next --repo <path>` and `git-semver next --repo=<path>` against an isolated Git repository prints the expected canonical SemVer version to `stdout` with empty `stderr` and exits `0` across:
+- [x] Running `git-semver --help` and `git-semver -h` exits `0` with empty `stderr` and prints usage text to `stdout` documenting `next`, `current`, `--repo`, `parse`, and `bump`.
+- [x] Running `git-semver next` inside a valid Git repository (without `--repo`) defaults to the current working directory (`.`), computes the next canonical SemVer version, prints it to `stdout` with empty `stderr`, and exits `0`.
+- [x] Running `git-semver next --repo <path>` and `git-semver next --repo=<path>` against an isolated Git repository prints the expected canonical SemVer version to `stdout` with empty `stderr` and exits `0` across:
   - Newly initialized repository with zero commits (unborn `HEAD`) -> `0.0.0`.
   - Untagged repository with commits: only non-bumping/non-conventional commits (`docs:`, `chore:`, `Merge branch ...`) -> `0.0.0`; `fix:` -> `0.0.1`; `feat:` -> `0.1.0`; breaking change (`feat!:`, `refactor!:`, or `BREAKING CHANGE:` / `BREAKING-CHANGE:` footer on a valid conventional commit) -> `1.0.0`.
   - Tagged repository (e.g., `v1.2.3`) with no commits since the tag -> `1.2.3` (unchanged).
@@ -92,17 +92,17 @@ Add Conventional Commits 1.0.0 parsing and next-version calculation to `git-semv
   - Tagged repository where a branch shares the winning tag's name, or where commits arrived via a merged feature branch since the winning tag -> inspects `refs/tags/<winning-tag>..HEAD` accurately without ref ambiguity and bumps based on all commits in the range.
   - Detached `HEAD` at an older commit -> computes the next version solely from the highest tag and commits reachable from that detached `HEAD`, ignoring newer commits/tags.
   - `--repo` pointing to a nested subdirectory inside a Git repository or to a bare Git repository (`git init --bare`, both empty/unborn and populated with tags and commits) -> prints the expected next version.
-- [ ] Running `git-semver next` fails with non-zero exit code, empty `stdout`, and a clear `error: ...` message on `stderr` for:
+- [x] Running `git-semver next` fails with non-zero exit code, empty `stdout`, and a clear `error: ...` message on `stderr` for:
   - Non-existent `--repo` path, regular file path, non-Git directory (including CWD in a non-Git directory), or corrupt/unresolvable `HEAD`.
   - Missing or empty `--repo` value (`git-semver next --repo`, `git-semver next --repo=`, `git-semver next --repo ""`).
   - Duplicate `--repo` flags (`git-semver next --repo /a --repo /b`, `git-semver next --repo=/a --repo=/b`).
   - Extra positional arguments (`git-semver next extra`, `git-semver next --repo . extra`).
   - Unknown or unsupported flags (`git-semver next --unknown`, `git-semver next --pre alpha`, `git-semver next --json`, `git-semver next --help`, `git-semver next -h`).
   - Version component overflow (e.g., bumping `patch` on a repo tagged `0.0.18446744073709551615`, or `major` on `18446744073709551615.0.0`).
-- [ ] Existing WO-001 and WO-002 commands (`parse`, `bump`, `current`, `--version` / `-V`, `--help` / `-h`) continue to behave without regression.
-- [ ] `Cargo.toml` keeps `[dependencies]` empty, every source file under `src/` is strictly under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
+- [x] Existing WO-001 and WO-002 commands (`parse`, `bump`, `current`, `--version` / `-V`, `--help` / `-h`) continue to behave without regression.
+- [x] `Cargo.toml` keeps `[dependencies]` empty, every source file under `src/` is strictly under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
 
 ## Verification
-- **`./scripts/verify.sh`:** Pending
-- **`/factory-qa` Verdict:** Pending
-- **`/factory-review` Verdict:** Pending
+- **`./scripts/verify.sh`:** PASS (4s) (commit `b75cc13`)
+- **`/factory-qa` Verdict:** PASS (model: `gemini-4-hydrogen-high`)
+- **`/factory-review` Verdict:** APPROVE (model: `claude-sonnet-5-5-medium`)
