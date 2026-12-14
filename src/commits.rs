@@ -1,7 +1,19 @@
 use crate::semver::BumpKind;
 
+/// Parsed Conventional Commit 1.0.0 metadata.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedCommit<'a> {
+    pub commit_type: &'a str,
+    pub scope: Option<&'a str>,
+    pub description: &'a str,
+    pub breaking: bool,
+    pub bump: Option<BumpKind>,
+}
+
 struct Header<'a> {
     commit_type: &'a str,
+    scope: Option<&'a str>,
+    description: &'a str,
     breaking: bool,
 }
 
@@ -22,11 +34,16 @@ fn parse_header(line: &str) -> Option<Header<'_>> {
         .unwrap_or(bytes.len());
     let (commit_type, mut rest) = line.split_at(type_end);
 
+    let mut scope = None;
     if let Some(after_open) = rest.strip_prefix('(') {
-        let (scope, after_close) = after_open.split_once(')')?;
-        if scope.is_empty() || scope.trim().is_empty() || scope.contains(['(', ')', '\n', '\r']) {
+        let (raw_scope, after_close) = after_open.split_once(')')?;
+        if raw_scope.is_empty()
+            || raw_scope.trim().is_empty()
+            || raw_scope.contains(['(', ')', '\n', '\r'])
+        {
             return None;
         }
+        scope = Some(raw_scope);
         rest = after_close;
     }
 
@@ -35,13 +52,16 @@ fn parse_header(line: &str) -> Option<Header<'_>> {
         None => (false, rest),
     };
 
-    let description = rest.strip_prefix(": ")?;
+    let raw_description = rest.strip_prefix(": ")?;
+    let description = raw_description.trim_end();
     if description.trim().is_empty() {
         return None;
     }
 
     Some(Header {
         commit_type,
+        scope,
+        description,
         breaking,
     })
 }
@@ -68,15 +88,15 @@ fn has_breaking_footer(lines: &[&str]) -> bool {
         .any(|line| is_breaking_footer_line(line))
 }
 
-/// Classifies a single commit message according to Conventional Commits 1.0.0.
-pub fn commit_bump(message: &str) -> Option<BumpKind> {
+/// Parses a single commit message according to Conventional Commits 1.0.0.
+pub fn parse_commit(message: &str) -> Option<ParsedCommit<'_>> {
     let lines: Vec<&str> = message
         .split('\n')
         .map(|line| line.trim_end_matches('\r'))
         .collect();
     let header = parse_header(lines.first().copied()?)?;
-
-    if header.breaking || has_breaking_footer(&lines) {
+    let breaking = header.breaking || has_breaking_footer(&lines);
+    let bump = if breaking {
         Some(BumpKind::Major)
     } else if header.commit_type == "feat" {
         Some(BumpKind::Minor)
@@ -84,7 +104,20 @@ pub fn commit_bump(message: &str) -> Option<BumpKind> {
         Some(BumpKind::Patch)
     } else {
         None
-    }
+    };
+
+    Some(ParsedCommit {
+        commit_type: header.commit_type,
+        scope: header.scope,
+        description: header.description,
+        breaking,
+        bump,
+    })
+}
+
+/// Classifies a single commit message according to Conventional Commits 1.0.0.
+pub fn commit_bump(message: &str) -> Option<BumpKind> {
+    parse_commit(message).and_then(|parsed| parsed.bump)
 }
 
 fn bump_rank(kind: BumpKind) -> u8 {
@@ -262,5 +295,75 @@ mod tests {
             highest_bump(["chore: a\n\nBREAKING-CHANGE: x", "feat: b", "fix: c"]),
             Some(BumpKind::Major)
         );
+    }
+
+    #[test]
+    fn parse_commit_extracts_fields_and_breaking_sources() {
+        let scoped = parse_commit("feat(cli/json): emit structured output   \r\n\r\nBody").unwrap();
+        assert_eq!(
+            scoped,
+            ParsedCommit {
+                commit_type: "feat",
+                scope: Some("cli/json"),
+                description: "emit structured output",
+                breaking: false,
+                bump: Some(BumpKind::Minor),
+            }
+        );
+
+        let bang = parse_commit("fix(api)!: drop legacy field").unwrap();
+        assert_eq!(
+            bang,
+            ParsedCommit {
+                commit_type: "fix",
+                scope: Some("api"),
+                description: "drop legacy field",
+                breaking: true,
+                bump: Some(BumpKind::Major),
+            }
+        );
+
+        let footer = parse_commit(
+            "feat(core): change wire format  \n\nDetails\n\nBREAKING CHANGE: removed v1",
+        )
+        .unwrap();
+        assert_eq!(
+            footer,
+            ParsedCommit {
+                commit_type: "feat",
+                scope: Some("core"),
+                description: "change wire format",
+                breaking: true,
+                bump: Some(BumpKind::Major),
+            }
+        );
+
+        let non_bumping_breaking =
+            parse_commit("chore: drop support\n\nBREAKING-CHANGE: min rustc").unwrap();
+        assert_eq!(
+            non_bumping_breaking,
+            ParsedCommit {
+                commit_type: "chore",
+                scope: None,
+                description: "drop support",
+                breaking: true,
+                bump: Some(BumpKind::Major),
+            }
+        );
+
+        let docs = parse_commit("docs: update readme").unwrap();
+        assert_eq!(
+            docs,
+            ParsedCommit {
+                commit_type: "docs",
+                scope: None,
+                description: "update readme",
+                breaking: false,
+                bump: None,
+            }
+        );
+
+        assert_eq!(parse_commit("Merge branch 'main'"), None);
+        assert_eq!(parse_commit("feat(): empty scope"), None);
     }
 }

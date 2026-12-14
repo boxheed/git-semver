@@ -419,7 +419,7 @@ fn overflow_and_argument_validation_errors() {
         &["bump", "--repo", ".", "patch", "1.2.3"],
         &["next", "--help"],
         &["next", "-h"],
-        &["next", "--json"],
+        &["next", "--xml"],
         &["current", "--pre", "rc"],
         &["current", "--build", "001"],
         &["parse", "--pre", "rc", "1.2.3"],

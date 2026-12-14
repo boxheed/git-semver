@@ -216,7 +216,7 @@ fn cli_argument_validation_errors() {
         &[], &["unknown"], &["parse"], &["bump"], &["bump", "patch"],
         &["parse", "1.2.3", "4.5.6"], &["bump", "patch", "1.2.3", "extra"],
         &["--help", "extra"], &["--version", "extra"], &["--unknown"],
-        &["parse", "--json", "1.2.3"], &["bump", "patch", "1.2.3", "--json"],
+        &["parse", "--xml", "1.2.3"], &["bump", "patch", "1.2.3", "--xml"],
     ];
     for args in bad_invocations {
         assert_failure(args);
@@ -362,7 +362,7 @@ fn repo_validation_and_error_cases() {
             &[cmd, "--repo="], &[cmd, "--repo", ""], &[cmd, "--repo", "/a", "--repo", "/b"],
             &[cmd, "--repo=/a", "--repo=/b"], &[cmd, "--repo", "/a", "--repo=/b"],
             &[cmd, "extra"], &[cmd, "--repo", ".", "extra"], &[cmd, "--unknown"],
-            &[cmd, "--json"], &[cmd, "--help"], &[cmd, "-h"],
+            &[cmd, "--xml"], &[cmd, "--help"], &[cmd, "-h"],
         ];
         for args in bad_invocations {
             assert_failure(args);

@@ -108,24 +108,35 @@ fn prefix_formatting_and_tag_name_validation() {
     }
 
     assert_eq!(
-        create_tag(repo.path(), &default_opts("v")).unwrap(),
+        create_tag(repo.path(), &default_opts("v")).unwrap().tag,
         "v0.1.0"
     );
     repo.commit("fix: patch");
     assert_eq!(
-        create_tag(repo.path(), &default_opts("release-")).unwrap(),
+        create_tag(repo.path(), &default_opts("release-"))
+            .unwrap()
+            .tag,
         "release-0.1.1"
     );
     repo.commit("feat: next minor");
     assert_eq!(
-        create_tag(repo.path(), &default_opts("release/")).unwrap(),
+        create_tag(repo.path(), &default_opts("release/"))
+            .unwrap()
+            .tag,
         "release/0.2.0"
     );
     // Custom-prefixed tags are non-SemVer for `current_version`, so `v0.1.0` + `feat` yields `0.2.0`.
     repo.commit("fix: bare tag");
-    assert_eq!(create_tag(repo.path(), &default_opts("")).unwrap(), "0.2.0");
+    assert_eq!(
+        create_tag(repo.path(), &default_opts("")).unwrap().tag,
+        "0.2.0"
+    );
     repo.commit("fix: increment after bare tag");
-    assert_eq!(create_tag(repo.path(), &default_opts("")).unwrap(), "0.2.1");
+    let bare_res = create_tag(repo.path(), &default_opts("")).unwrap();
+    assert_eq!(bare_res.tag, "0.2.1");
+    assert_eq!(bare_res.version.to_string(), "0.2.1");
+    assert!(!bare_res.dry_run);
+    assert!(!bare_res.lightweight);
 }
 
 #[test]
@@ -137,7 +148,9 @@ fn annotated_and_lightweight_tags_ignore_gpgsign_config() {
 
     repo.commit("feat: initial feature");
     let tag1 = create_tag(repo.path(), &default_opts("v")).unwrap();
-    assert_eq!(tag1, "v0.1.0");
+    assert_eq!(tag1.tag, "v0.1.0");
+    assert!(!tag1.lightweight);
+    assert!(!tag1.dry_run);
     assert_eq!(repo.git(&["cat-file", "-t", "refs/tags/v0.1.0"]), "tag");
     assert_eq!(
         repo.git(&[
@@ -156,7 +169,9 @@ fn annotated_and_lightweight_tags_ignore_gpgsign_config() {
     let mut light = default_opts("v");
     light.lightweight = true;
     let tag2 = create_tag(repo.path(), &light).unwrap();
-    assert_eq!(tag2, "v0.1.1");
+    assert_eq!(tag2.tag, "v0.1.1");
+    assert!(tag2.lightweight);
+    assert!(!tag2.dry_run);
     assert_eq!(repo.git(&["cat-file", "-t", "refs/tags/v0.1.1"]), "commit");
     assert_eq!(
         repo.git(&["rev-parse", "refs/tags/v0.1.1"]),
@@ -177,7 +192,9 @@ fn working_tree_cleanliness_gitignore_allow_dirty_and_bare_or_dot_git() {
         dry_run: true,
         ..default_opts("v")
     };
-    assert_eq!(create_tag(repo.path(), &dry).unwrap(), "v0.1.0");
+    let dry_res = create_tag(repo.path(), &dry).unwrap();
+    assert_eq!(dry_res.tag, "v0.1.0");
+    assert!(dry_res.dry_run);
 
     // Untracked file blocks tagging even with status.showUntrackedFiles=no.
     repo.git(&["config", "status.showUntrackedFiles", "no"]);
@@ -208,12 +225,14 @@ fn working_tree_cleanliness_gitignore_allow_dirty_and_bare_or_dot_git() {
         allow_dirty: true,
         ..default_opts("v")
     };
-    assert_eq!(create_tag(repo.path(), &allow).unwrap(), "v0.1.0");
+    assert_eq!(create_tag(repo.path(), &allow).unwrap().tag, "v0.1.0");
 
     // --repo <repo>/.git skips cleanliness check even when worktree is dirty.
     repo.commit("fix: another commit");
     assert_eq!(
-        create_tag(&repo.path().join(".git"), &default_opts("v")).unwrap(),
+        create_tag(&repo.path().join(".git"), &default_opts("v"))
+            .unwrap()
+            .tag,
         "v0.1.1"
     );
 
@@ -224,7 +243,7 @@ fn working_tree_cleanliness_gitignore_allow_dirty_and_bare_or_dot_git() {
     repo.commit("feat: push to bare");
     repo.git(&["push", bare_str, "HEAD:refs/heads/main"]);
     assert_eq!(
-        create_tag(bare.path(), &default_opts("v")).unwrap(),
+        create_tag(bare.path(), &default_opts("v")).unwrap().tag,
         "v0.2.0"
     );
     assert_eq!(
@@ -252,7 +271,7 @@ fn dry_run_and_preflight_failures_make_zero_mutations() {
         dry_run: true,
         ..default_opts("v")
     };
-    assert_eq!(create_tag(repo.path(), &dry).unwrap(), "v0.1.0");
+    assert_eq!(create_tag(repo.path(), &dry).unwrap().tag, "v0.1.0");
     assert!(repo.git(&["tag", "--list"]).is_empty());
 
     // Existing reachable tag rejected.

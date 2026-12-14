@@ -463,7 +463,7 @@ fn cli_flag_validation_and_upfront_checks() {
         &["tag", "--sign"],
         &["tag", "-s"],
         &["tag", "--message", "foo"],
-        &["tag", "--json"],
+        &["tag", "--xml"],
         &["next", "--dry-run"],
         &["next", "--prefix", "v"],
         &["current", "--allow-dirty"],
