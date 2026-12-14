@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 10,
-    "total_pages": 14
+    "total_sources_ingested": 12,
+    "total_pages": 18
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -148,28 +148,70 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-006-json-and-changelog.md": {
+      "content_hash": "sha256:1c914778a8fd9c7a9b76253d07de416766f4ddec5d7f86e30bdcb992781802e6",
+      "last_ingested": "2026-12-14T21:07:35Z",
+      "pages_produced": [
+        "concepts/structured-json-and-changelog.md",
+        "concepts/cli-architecture.md",
+        "concepts/conventional-commits.md",
+        "concepts/git-tag-discovery.md",
+        "concepts/git-tag-creation.md",
+        "modules/json.md",
+        "modules/changelog.md",
+        "modules/commits.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-006-json-and-changelog.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/4661860d0242a6c9482e1623061cad66b0fe4cbc": {
+      "content_hash": "sha256:ba93367e2032061622e9fd570080990941758cf0cbcf4369c9e39b6c290a7369",
+      "last_ingested": "2026-12-14T21:07:35Z",
+      "pages_produced": [
+        "concepts/structured-json-and-changelog.md",
+        "concepts/cli-architecture.md",
+        "concepts/conventional-commits.md",
+        "concepts/git-tag-discovery.md",
+        "concepts/git-tag-creation.md",
+        "modules/json.md",
+        "modules/changelog.md",
+        "modules/commits.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-006-json-and-changelog.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T20:42:53Z",
-      "last_commit_synced": "723437ddbb83ad8f181d2b18e9cc0a82b2d839a7",
+      "last_synced": "2026-12-14T21:07:35Z",
+      "last_commit_synced": "4661860d0242a6c9482e1623061cad66b0fe4cbc",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
         "concepts/git-tag-discovery.md",
         "concepts/conventional-commits.md",
         "concepts/git-tag-creation.md",
+        "concepts/structured-json-and-changelog.md",
         "modules/semver.md",
         "modules/main.md",
         "modules/git.md",
         "modules/commits.md",
+        "modules/changelog.md",
+        "modules/json.md",
         "references/wo-001-semver-core-cli.md",
         "references/wo-002-git-tag-discovery.md",
         "references/wo-003-conventional-commits.md",
         "references/wo-004-prerelease-and-build.md",
-        "references/wo-005-tag-command.md"
+        "references/wo-005-tag-command.md",
+        "references/wo-006-json-and-changelog.md"
       ]
     }
   }

@@ -7,6 +7,8 @@ aliases: [Git Tag Creation, tag subcommand]
 relationships:
   - target: "[[references/wo-005-tag-command]]"
     type: derived_from
+  - target: "[[references/wo-006-json-and-changelog]]"
+    type: related_to
   - target: "[[concepts/git-tag-discovery]]"
     type: uses
   - target: "[[concepts/conventional-commits]]"
@@ -15,15 +17,21 @@ relationships:
     type: uses
   - target: "[[concepts/cli-architecture]]"
     type: related_to
+  - target: "[[concepts/structured-json-and-changelog]]"
+    type: related_to
   - target: "[[modules/git]]"
     type: related_to
   - target: "[[modules/main]]"
     type: related_to
+  - target: "[[modules/json]]"
+    type: related_to
 sources:
   - "repo:git-semver/docs/work-orders/WO-005-tag-command.md"
   - "repo:git-semver/commit/723437ddbb83ad8f181d2b18e9cc0a82b2d839a7"
+  - "repo:git-semver/docs/work-orders/WO-006-json-and-changelog.md"
+  - "repo:git-semver/commit/4661860d0242a6c9482e1623061cad66b0fe4cbc"
 summary: >-
-    Pre-flight safety guardrails, working-tree cleanliness checks, ref-format validation, --dry-run parity, and deterministic unsigned local tag creation for git-semver tag.
+    Pre-flight safety guardrails, working-tree cleanliness checks, ref-format validation, --dry-run parity, TagResult output, and unsigned local tag creation.
 provenance:
   extracted: 0.94
   inferred: 0.06
@@ -34,7 +42,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T20:42:53Z
-updated: 2026-12-14T20:42:53Z
+updated: 2026-12-14T21:07:35Z
 ---
 
 # Safe Local Git Tag Creation
@@ -52,14 +60,15 @@ Every `create_tag` invocation (including `--dry-run`) enforces five checks befor
 5. **Non-overwrite guard:** Checks `git show-ref --verify --quiet -- refs/tags/<tag>`; exit `0` fails with `GitError::TagAlreadyExists` (catching both reachable and unreachable tags), exit `1` confirms availability, and other statuses fail as `CommandFailed`.
 
 ### Deterministic Tag Execution & `--dry-run` Parity
-- **Dry-run mode (`--dry-run`):** Runs all CLI validations and all five pre-flight checks, returns `<tag>` on `stdout` (`exit 0`), performs zero repository mutations, and does not require Git committer identity (`user.name` / `user.email`).
+- **Dry-run mode (`--dry-run`):** Runs all CLI validations and all five pre-flight checks, returns `TagResult` (`tag`, `version`, `dry_run: true`, `lightweight`), emits `<tag>` (or JSON via `render_tag` when `--json` is passed) on `stdout` (`exit 0`), performs zero repository mutations, and does not require Git committer identity (`user.name` / `user.email`).
+- **Structured `TagResult` (`WO-006`):** `create_tag` returns `TagResult { tag, version, dry_run, lightweight }` so `tag --json` in [[modules/json]] emits `{"tag","version","dry_run","kind"}` without duplicating version or prefix logic.
 - **Annotated (default):** Executes `git tag -a --no-sign -m "Release <tag>" -- <tag> HEAD`, producing a tag object (`git cat-file -t` = `tag`) targeting `HEAD`.
 - **Lightweight (`--lightweight`):** Executes `git tag --no-sign -- <tag> HEAD`, producing a lightweight ref (`git cat-file -t` = `commit`).
 - **Config resilience & flag-injection defense:** Passing `--no-sign` ensures deterministic unsigned tags even when host/repo Git config sets `tag.gpgsign=true` or `tag.forceSignAnnotated=true`, while `--` guards positional tag names against flag interpretation. Subprocess calls inherit `run_git`'s removal of `GIT_DIR`, `GIT_WORK_TREE`, and `GIT_INDEX_FILE` while preserving committer/author env vars (`GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL`).
 
 ### Design Trade-offs
 - Enforcing `git check-ref-format` and leading-`-` rejection in Rust before checking `--dry-run` guarantees `--dry-run` cannot preview a tag name that real `git tag` would reject. ^[inferred]
-- Isolating `create_tag` in `src/git/tag.rs` rather than adding write logic directly to `src/git/mod.rs` keeps read-only discovery (`current`, `next`) separated from tag mutation and keeps every source file well under `500` lines. ^[inferred]
+- Isolating `create_tag` in `src/git/tag.rs` rather than adding write logic directly to `src/git/mod.rs` keeps read-only discovery (`current`, `next`, `changelog`) separated from tag mutation and keeps every source file well under `500` lines. ^[inferred]
 
 ## Open Questions
 - Whether future remote/release workflows (`push` or signed tags) will remain out of scope or introduce opt-in signing flags beyond `WO-006`. ^[inferred]
@@ -67,16 +76,22 @@ Every `create_tag` invocation (including `--dry-run`) enforces five checks befor
 ## Related
 - [[modules/git]] — `src/git/tag.rs` and `src/git/mod.rs` implementation
 - [[modules/main]] — `git-semver tag` CLI flag parsing (`TagArgs`, `FlagSpec`) and dispatch
+- [[modules/json]] — `render_tag(&TagResult)` serializer for `tag --json`
 - [[concepts/git-tag-discovery]] — read-only repo inspection and reachable tag selection reused here
 - [[concepts/conventional-commits]] — `highest_bump` logic governing whether a bump exists
 - [[concepts/semver-2-0-0-core]] — `Version::bump_with_options` version computation
 - [[concepts/cli-architecture]] — `--prefix`, boolean flag rules, and `stdout`/`stderr` error contract
+- [[concepts/structured-json-and-changelog]] — `tag --json` schema and error guarantees
 - [[references/wo-005-tag-command]] — Work Order `WO-005` specification and verification summary
+- [[references/wo-006-json-and-changelog]] — Work Order `WO-006` introducing `TagResult` and `tag --json`
 
 ## Sources
 - `docs/work-orders/WO-005-tag-command.md`
-- `src/git/tag.rs` (commit `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`)
-- `src/git/mod.rs` (commit `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`)
+- `docs/work-orders/WO-006-json-and-changelog.md`
+- `src/git/tag.rs` (commits `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`, `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
+- `src/git/mod.rs` (commits `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`, `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
 - `src/git/tag_tests.rs`
 - `tests/tag_cli.rs`
+- `tests/changelog_cli.rs`
 - `tests/acceptance/wo_005_tag_command.sh`
+- `tests/acceptance/wo_006_json_and_changelog.sh`
