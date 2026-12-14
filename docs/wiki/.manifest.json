@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "stats": {
+    "total_sources_ingested": 2,
+    "total_pages": 5
+  },
+  "sources": {
+    "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
+      "content_hash": "sha256:d1fe0033a9b6957e5b7ed74f0417508d94c591fad4a48d84f2453c1a6fb7b89f",
+      "last_ingested": "2026-12-14T00:01:18Z",
+      "pages_produced": [
+        "concepts/semver-2-0-0-core.md",
+        "concepts/cli-architecture.md",
+        "modules/semver.md",
+        "modules/main.md",
+        "references/wo-001-semver-core-cli.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/44b6b6063c35a3214a08b6a60632098d682f644a": {
+      "content_hash": "sha256:119b9f1a046414271f9822aeeb97aafed54d70b187dbd1bf18b7068eea96677e",
+      "last_ingested": "2026-12-14T00:01:18Z",
+      "pages_produced": [
+        "concepts/semver-2-0-0-core.md",
+        "concepts/cli-architecture.md",
+        "modules/semver.md",
+        "modules/main.md",
+        "references/wo-001-semver-core-cli.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
+    }
+  },
+  "projects": {
+    "git-semver": {
+      "source_repo": "repo:git-semver",
+      "last_synced": "2026-12-14T00:01:18Z",
+      "last_commit_synced": "44b6b6063c35a3214a08b6a60632098d682f644a",
+      "pages_in_vault": [
+        "concepts/semver-2-0-0-core.md",
+        "concepts/cli-architecture.md",
+        "modules/semver.md",
+        "modules/main.md",
+        "references/wo-001-semver-core-cli.md"
+      ]
+    }
+  }
+}

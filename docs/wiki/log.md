@@ -1,3 +1,4 @@
 ## Log
 
 - **2026-12-13 — Onboarding (`/factory-onboard`):** Configured `AGENTS.md`, `scripts/verify.sh`, and `docs/wiki/index.md` for `git-semver` (Rust CLI for SemVer 2.0.0 from Git tags and Conventional Commits), using per-UID `CARGO_TARGET_DIR` and `fmt`/`clippy`/`test` verification gates.
+- [2026-12-14T00:01:18Z] INGEST source="docs/work-orders/WO-001-semver-core-cli.md,git:44b6b60" pages_created=5 pages_updated=0 — **WO-001 (`git-semver` SemVer 2.0.0 Core & Minimal CLI):** Distilled `WO-001` (`ADR-001`) and merge commit `44b6b60` (`6` files, `+1042` lines) into [[concepts/semver-2-0-0-core]], [[concepts/cli-architecture]], [[modules/semver]], [[modules/main]], and [[references/wo-001-semver-core-cli]], covering zero-dependency Rust `2021` crate scaffolding, strict SemVer 2.0.0 parsing/precedence/graduate-or-increment bumping (`src/semver.rs`), thin CLI dispatch (`src/main.rs`), and unit/CLI/acceptance verification.
