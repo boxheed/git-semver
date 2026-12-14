@@ -1,0 +1,321 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      pre:
+        description: Optional pre-release identifier (forwarded to --pre)
+        required: false
+        type: string
+        default: ''
+      build:
+        description: Optional build metadata (forwarded to --build)
+        required: false
+        type: string
+        default: ''
+      prefix:
+        description: Tag prefix (default v; empty string allowed)
+        required: false
+        type: string
+        default: 'v'
+      dry_run:
+        description: Plan release without tagging, building matrix, or publishing
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  plan-and-tag:
+    name: Plan, Verify, and Tag
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.plan.outputs.should_release }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Build release git-semver
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="/tmp/cargo-target-$(id -u)"
+          cargo build --release --locked
+
+      - name: Plan, verify, stage, and tag release
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PRE: ${{ inputs.pre }}
+          INPUT_BUILD: ${{ inputs.build }}
+          INPUT_PREFIX: ${{ inputs.prefix }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="/tmp/cargo-target-$(id -u)"
+          export GIT_SEMVER_BIN="${CARGO_TARGET_DIR}/release/git-semver"
+          export CI="true"
+
+          NEXT_ARGS=("--json")
+          RELEASE_ARGS=()
+          if [[ -n "${INPUT_PRE}" ]]; then
+            NEXT_ARGS+=("--pre" "${INPUT_PRE}")
+            RELEASE_ARGS+=("--pre" "${INPUT_PRE}")
+          fi
+          if [[ -n "${INPUT_BUILD}" ]]; then
+            NEXT_ARGS+=("--build" "${INPUT_BUILD}")
+            RELEASE_ARGS+=("--build" "${INPUT_BUILD}")
+          fi
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            RELEASE_ARGS+=("--prefix=${INPUT_PREFIX}")
+          fi
+
+          next_json="$("${GIT_SEMVER_BIN}" next "${NEXT_ARGS[@]}")"
+          bump="$(printf '%s\n' "${next_json}" | jq -r '.bump // "null"')"
+
+          if [[ "${bump}" == "null" || -z "${bump}" ]]; then
+            {
+              echo "should_release=false"
+              echo "tag="
+              echo "version="
+              echo "prerelease=false"
+            } >> "${GITHUB_OUTPUT}"
+            {
+              echo "### Release Skipped"
+              echo "No releasable commits since latest tag (\`bump == null\`)."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          dry_run_output="$(tools/release.sh --dry-run "${RELEASE_ARGS[@]}")"
+          printf '%s\n' "${dry_run_output}"
+
+          TAG="$(printf '%s\n' "${dry_run_output}" | sed -n 's/^Tag: //p' | head -n 1)"
+          VERSION="$(printf '%s\n' "${dry_run_output}" | awk '/^Version: / { print $2; exit }')"
+          NEXT_VERSION="$(printf '%s\n' "${next_json}" | jq -r '.next')"
+
+          if [[ -z "${TAG}" || -z "${VERSION}" || "${VERSION}" != "${NEXT_VERSION}" ]]; then
+            printf 'error: planned version mismatch (tag=%s version=%s next=%s)\n' "${TAG}" "${VERSION}" "${NEXT_VERSION}" >&2
+            exit 1
+          fi
+
+          VERSION_NO_BUILD="${VERSION%%+*}"
+          if [[ "${VERSION_NO_BUILD}" == *-* ]]; then
+            PRERELEASE="true"
+          else
+            PRERELEASE="false"
+          fi
+
+          if [[ "${INPUT_DRY_RUN}" != "true" ]]; then
+            tools/release.sh "${RELEASE_ARGS[@]}"
+            git push origin "refs/tags/${TAG}"
+          fi
+
+          {
+            echo "should_release=true"
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+            echo "prerelease=${PRERELEASE}"
+          } >> "${GITHUB_OUTPUT}"
+
+          {
+            echo "### Release Plan"
+            echo "- Mode: $([[ "${INPUT_DRY_RUN}" == "true" ]] && echo "dry-run" || echo "release")"
+            echo "- Tag: \`${TAG}\`"
+            echo "- Version: \`${VERSION}\`"
+            echo "- Prerelease: \`${PRERELEASE}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload release notes artifact
+        if: steps.plan.outputs.should_release == 'true' && inputs.dry_run != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: dist/${{ steps.plan.outputs.tag }}/RELEASE_NOTES.md
+          if-no-files-found: error
+
+  build-matrix:
+    name: Build (${{ matrix.target }})
+    needs: plan-and-tag
+    if: ${{ needs.plan-and-tag.outputs.should_release == 'true' && inputs.dry_run != true }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            archive: tar.gz
+            apt: musl-tools
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            archive: tar.gz
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install Rust target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux build dependencies
+        if: matrix.apt != ''
+        shell: bash
+        env:
+          APT_PACKAGES: ${{ matrix.apt }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          read -r -a apt_pkgs <<< "${APT_PACKAGES}"
+          sudo apt-get install -y "${apt_pkgs[@]}"
+
+      - name: Download release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes
+
+      - name: Build and package release archive
+        shell: bash
+        env:
+          TAG: ${{ needs.plan-and-tag.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          set -euo pipefail
+          cargo build --release --locked --target "${TARGET}"
+
+          pkg_name="git-semver-${TAG}-${TARGET}"
+          stage_dir="release-stage/${pkg_name}"
+          mkdir -p "${stage_dir}"
+          cp "release-notes/RELEASE_NOTES.md" "${stage_dir}/RELEASE_NOTES.md"
+
+          if [[ "${ARCHIVE}" == "zip" ]]; then
+            cp "target/${TARGET}/release/git-semver.exe" "${stage_dir}/git-semver.exe"
+            STAGE_DIR="${stage_dir}" DEST_ZIP="${pkg_name}.zip" \
+              powershell -NoProfile -Command 'Compress-Archive -Path $env:STAGE_DIR -DestinationPath $env:DEST_ZIP -Force'
+          else
+            cp "target/${TARGET}/release/git-semver" "${stage_dir}/git-semver"
+            chmod 0755 "${stage_dir}/git-semver"
+            tar -czf "${pkg_name}.tar.gz" -C "release-stage" "${pkg_name}"
+          fi
+
+      - name: Upload target archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: git-semver-${{ needs.plan-and-tag.outputs.tag }}-${{ matrix.target }}.${{ matrix.archive }}
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [plan-and-tag, build-matrix]
+    if: ${{ needs.plan-and-tag.outputs.should_release == 'true' && inputs.dry_run != true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: ${{ runner.temp }}/release-assets
+          merge-multiple: true
+
+      - name: Download release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes
+
+      - name: Generate and verify SHA256SUMS
+        shell: bash
+        env:
+          ASSETS_DIR: ${{ runner.temp }}/release-assets
+        run: |
+          set -euo pipefail
+          cd "${ASSETS_DIR}"
+          shopt -s nullglob
+          raw_archives=(git-semver-*.tar.gz git-semver-*.zip)
+          if (( ${#raw_archives[@]} == 0 )); then
+            echo "error: no release archives found for SHA256SUMS" >&2
+            exit 1
+          fi
+          archives=()
+          while IFS= read -r fname; do
+            if [[ -n "${fname}" ]]; then
+              archives+=("${fname}")
+            fi
+          done < <(printf '%s\n' "${raw_archives[@]}" | LC_ALL=C sort)
+          sha256sum "${archives[@]}" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan-and-tag.outputs.tag }}
+          PRERELEASE: ${{ needs.plan-and-tag.outputs.prerelease }}
+          ASSETS_DIR: ${{ runner.temp }}/release-assets
+          NOTES_FILE: ${{ runner.temp }}/release-notes/RELEASE_NOTES.md
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=("${ASSETS_DIR}"/*)
+          if (( ${#assets[@]} == 0 )); then
+            echo "error: no release assets found to publish" >&2
+            exit 1
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            if [[ "${PRERELEASE}" == "true" ]]; then
+              gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease
+            else
+              gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease=false
+            fi
+            gh release upload "${TAG}" "${assets[@]}" --clobber
+          else
+            create_args=(--title "${TAG}" --notes-file "${NOTES_FILE}")
+            if [[ "${PRERELEASE}" == "true" ]]; then
+              create_args+=(--prerelease)
+            fi
+            gh release create "${TAG}" "${assets[@]}" "${create_args[@]}"
+          fi
