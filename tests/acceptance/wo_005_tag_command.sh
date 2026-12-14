@@ -635,7 +635,7 @@ run_in_dir "tag -f rejected" "$REPO_BASIC" nonzero "" empty tag -f
 run_in_dir "tag --sign rejected" "$REPO_BASIC" nonzero "" empty tag --sign
 run_in_dir "tag -s rejected" "$REPO_BASIC" nonzero "" empty tag -s
 run_in_dir "tag --message rejected" "$REPO_BASIC" nonzero "" empty tag --message foo
-run_in_dir "tag --json rejected" "$REPO_BASIC" nonzero "" empty tag --json
+run_in_dir "tag --xml rejected" "$REPO_BASIC" nonzero "" empty tag --xml
 run_in_dir "next --dry-run rejected" "$REPO_BASIC" nonzero "" empty next --dry-run
 run_in_dir "next --prefix rejected" "$REPO_BASIC" nonzero "" empty next --prefix v
 run_in_dir "current --allow-dirty rejected" "$REPO_BASIC" nonzero "" empty current --allow-dirty

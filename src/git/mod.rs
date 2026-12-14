@@ -6,11 +6,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+mod changelog;
 mod tag;
 
 use crate::semver::{SemVerError, Version};
 
-pub use tag::{create_tag, TagOptions};
+pub use changelog::{changelog_context, ChangelogContext, RawCommit};
+pub use tag::{create_tag, TagOptions, TagResult};
 
 /// Errors returned during Git repository inspection, tag discovery, and tag creation.
 #[derive(Debug)]
@@ -28,6 +30,7 @@ pub enum GitError {
     DirtyWorkingTree(PathBuf),
     InvalidTagName(String),
     TagAlreadyExists(String),
+    InvalidRef(String),
     SemVer(SemVerError),
     SpawnFailed {
         source: io::Error,
@@ -88,6 +91,9 @@ impl fmt::Display for GitError {
             Self::TagAlreadyExists(name) => {
                 write!(f, "tag '{name}' already exists")
             }
+            Self::InvalidRef(rev) => {
+                write!(f, "invalid or unresolvable Git ref '{rev}'")
+            }
             Self::SemVer(err) => write!(f, "{err}"),
             Self::SpawnFailed { source } => write!(f, "failed to execute git: {source}"),
             Self::CommandFailed {
@@ -119,10 +125,10 @@ impl Error for GitError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct SelectedTag {
-    version: Version,
-    canonical: String,
-    tag_name: String,
+pub(super) struct SelectedTag {
+    pub(super) version: Version,
+    pub(super) canonical: String,
+    pub(super) tag_name: String,
 }
 
 /// Current reachable SemVer version and commit messages since the winning tag.
@@ -278,13 +284,20 @@ fn inspect_repo_head(repo: &Path) -> Result<HeadState, GitError> {
     Ok(HeadState::Valid)
 }
 
-fn discover_highest_tag(repo: &Path) -> Result<Option<SelectedTag>, GitError> {
-    let tag_args = ["tag", "--no-column", "--merged", "HEAD"];
+pub(super) fn discover_highest_tag_from(
+    repo: &Path,
+    rev: &str,
+) -> Result<Option<SelectedTag>, GitError> {
+    let tag_args = ["tag", "--no-column", "--merged", rev];
     let tags = run_git(repo, &tag_args)?;
     if !tags.status.success() {
         return Err(command_failed(&tag_args, &tags));
     }
     Ok(select_highest_tag_from_bytes(&tags.stdout))
+}
+
+fn discover_highest_tag(repo: &Path) -> Result<Option<SelectedTag>, GitError> {
+    discover_highest_tag_from(repo, "HEAD")
 }
 
 /// Discovers the highest SemVer 2.0.0 tag reachable from `HEAD` in `repo` (or `0.0.0`).
@@ -329,6 +342,8 @@ pub fn release_context(repo: &Path) -> Result<ReleaseContext, GitError> {
     release_context_for_valid_head(repo)
 }
 
+#[cfg(test)]
+mod changelog_tests;
 #[cfg(test)]
 mod tag_tests;
 #[cfg(test)]

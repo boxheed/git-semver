@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::commits;
-use crate::semver::BumpOptions;
+use crate::semver::{BumpOptions, Version};
 
 use super::{
     command_failed, inspect_repo_head, release_context_for_valid_head, run_git, GitError, HeadState,
@@ -15,6 +15,15 @@ pub struct TagOptions<'a> {
     pub lightweight: bool,
     pub allow_dirty: bool,
     pub dry_run: bool,
+}
+
+/// Result of creating (or dry-running) a local Git tag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TagResult {
+    pub tag: String,
+    pub version: Version,
+    pub dry_run: bool,
+    pub lightweight: bool,
 }
 
 fn is_inside_work_tree(repo: &Path) -> Result<bool, GitError> {
@@ -69,7 +78,7 @@ fn ensure_tag_does_not_exist(repo: &Path, tag_name: &str) -> Result<(), GitError
 }
 
 /// Computes the next SemVer tag, enforces pre-flight safety checks, and creates the local Git tag.
-pub fn create_tag(repo: &Path, options: &TagOptions<'_>) -> Result<String, GitError> {
+pub fn create_tag(repo: &Path, options: &TagOptions<'_>) -> Result<TagResult, GitError> {
     if matches!(inspect_repo_head(repo)?, HeadState::Unborn) {
         return Err(GitError::UnbornHead(repo.to_path_buf()));
     }
@@ -91,18 +100,25 @@ pub fn create_tag(repo: &Path, options: &TagOptions<'_>) -> Result<String, GitEr
     validate_tag_name(repo, &tag_name)?;
     ensure_tag_does_not_exist(repo, &tag_name)?;
 
+    let result = TagResult {
+        tag: tag_name,
+        version: target_version,
+        dry_run: options.dry_run,
+        lightweight: options.lightweight,
+    };
+
     if options.dry_run {
-        return Ok(tag_name);
+        return Ok(result);
     }
 
     if options.lightweight {
-        let args = ["tag", "--no-sign", "--", tag_name.as_str(), "HEAD"];
+        let args = ["tag", "--no-sign", "--", result.tag.as_str(), "HEAD"];
         let out = run_git(repo, &args)?;
         if !out.status.success() {
             return Err(command_failed(&args, &out));
         }
     } else {
-        let message = format!("Release {tag_name}");
+        let message = format!("Release {}", result.tag);
         let args = [
             "tag",
             "-a",
@@ -110,7 +126,7 @@ pub fn create_tag(repo: &Path, options: &TagOptions<'_>) -> Result<String, GitEr
             "-m",
             message.as_str(),
             "--",
-            tag_name.as_str(),
+            result.tag.as_str(),
             "HEAD",
         ];
         let out = run_git(repo, &args)?;
@@ -119,5 +135,5 @@ pub fn create_tag(repo: &Path, options: &TagOptions<'_>) -> Result<String, GitEr
         }
     }
 
-    Ok(tag_name)
+    Ok(result)
 }

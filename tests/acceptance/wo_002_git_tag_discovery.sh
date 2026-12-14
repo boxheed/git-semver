@@ -287,7 +287,7 @@ run_in_dir "extra positional arg with --repo" "$NON_GIT_DIR" nonzero "" empty cu
 run_in_dir "extra positional arg before --repo" "$NON_GIT_DIR" nonzero "" empty current extra --repo "$REPO_TAGS"
 
 run_in_dir "unknown flag --unknown" "$REPO_TAGS" nonzero "" empty current --unknown
-run_in_dir "unsupported flag --json" "$REPO_TAGS" nonzero "" empty current --json
+run_in_dir "unsupported flag --xml" "$REPO_TAGS" nonzero "" empty current --xml
 run_in_dir "unsupported flag --all-tags" "$REPO_TAGS" nonzero "" empty current --all-tags
 run_in_dir "unsupported subcommand --help" "$REPO_TAGS" nonzero "" empty current --help
 run_in_dir "unsupported subcommand -h" "$REPO_TAGS" nonzero "" empty current -h
