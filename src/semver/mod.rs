@@ -58,6 +58,13 @@ impl FromStr for BumpKind {
     }
 }
 
+/// Optional pre-release channel and build metadata applied during a bump.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BumpOptions {
+    pub pre: Option<Vec<PrereleaseId>>,
+    pub build: Option<Vec<String>>,
+}
+
 /// Errors returned when parsing or bumping a semantic version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SemVerError {
@@ -246,56 +253,101 @@ impl Version {
     }
 
     /// Bumps the version according to SemVer graduate-or-increment semantics.
+    #[allow(dead_code)] // Core API preserved from WO-001/ADR-001.
     pub fn bump(&self, kind: BumpKind) -> Result<Self, SemVerError> {
-        let pre = self.is_prerelease();
-        let (major, minor, patch) = match kind {
-            BumpKind::Patch => {
-                if pre {
-                    (self.major, self.minor, self.patch)
-                } else {
-                    (
-                        self.major,
-                        self.minor,
-                        self.patch
-                            .checked_add(1)
-                            .ok_or(SemVerError::BumpOverflow("patch"))?,
-                    )
+        self.bump_with_options(kind, &BumpOptions::default())
+    }
+
+    /// Bumps the version with optional pre-release channel and build metadata.
+    pub fn bump_with_options(
+        &self,
+        kind: BumpKind,
+        options: &BumpOptions,
+    ) -> Result<Self, SemVerError> {
+        if let Some(ids) = &options.pre {
+            if ids.is_empty() {
+                return Err(SemVerError::EmptySection("pre-release"));
+            }
+        }
+        if let Some(ids) = &options.build {
+            if ids.is_empty() {
+                return Err(SemVerError::EmptySection("build metadata"));
+            }
+            for id in ids {
+                if id.is_empty() {
+                    return Err(SemVerError::EmptyIdentifier("build metadata"));
+                }
+                if !id.bytes().all(is_valid_ident_char) {
+                    return Err(SemVerError::InvalidCharacter(id.clone()));
                 }
             }
-            BumpKind::Minor => {
-                if pre && self.patch == 0 {
-                    (self.major, self.minor, 0)
-                } else {
-                    (
-                        self.major,
-                        self.minor
-                            .checked_add(1)
-                            .ok_or(SemVerError::BumpOverflow("minor"))?,
-                        0,
-                    )
-                }
-            }
-            BumpKind::Major => {
-                if pre && self.minor == 0 && self.patch == 0 {
-                    (self.major, 0, 0)
-                } else {
-                    (
-                        self.major
-                            .checked_add(1)
-                            .ok_or(SemVerError::BumpOverflow("major"))?,
-                        0,
-                        0,
-                    )
-                }
+        }
+
+        let matches_target = match kind {
+            BumpKind::Patch => self.is_prerelease(),
+            BumpKind::Minor => self.is_prerelease() && self.patch == 0,
+            BumpKind::Major => self.is_prerelease() && self.minor == 0 && self.patch == 0,
+        };
+
+        let (major, minor, patch) = if matches_target {
+            (self.major, self.minor, self.patch)
+        } else {
+            match kind {
+                BumpKind::Patch => (
+                    self.major,
+                    self.minor,
+                    self.patch
+                        .checked_add(1)
+                        .ok_or(SemVerError::BumpOverflow("patch"))?,
+                ),
+                BumpKind::Minor => (
+                    self.major,
+                    self.minor
+                        .checked_add(1)
+                        .ok_or(SemVerError::BumpOverflow("minor"))?,
+                    0,
+                ),
+                BumpKind::Major => (
+                    self.major
+                        .checked_add(1)
+                        .ok_or(SemVerError::BumpOverflow("major"))?,
+                    0,
+                    0,
+                ),
             }
         };
+
+        let pre = match &options.pre {
+            None => Vec::new(),
+            Some(id_tokens) => {
+                let next_num = if matches_target
+                    && self.pre.len() == id_tokens.len() + 1
+                    && self.pre[..id_tokens.len()] == id_tokens[..]
+                {
+                    match self.pre.last() {
+                        Some(PrereleaseId::Numeric(n)) => n
+                            .checked_add(1)
+                            .ok_or(SemVerError::BumpOverflow("pre-release"))?,
+                        _ => 1,
+                    }
+                } else {
+                    1
+                };
+                let mut tokens = Vec::with_capacity(id_tokens.len() + 1);
+                tokens.extend(id_tokens.iter().cloned());
+                tokens.push(PrereleaseId::Numeric(next_num));
+                tokens
+            }
+        };
+
+        let build = options.build.clone().unwrap_or_default();
 
         Ok(Self {
             major,
             minor,
             patch,
-            pre: Vec::new(),
-            build: Vec::new(),
+            pre,
+            build,
         })
     }
 }
@@ -355,7 +407,8 @@ fn split_ident_tokens<'a>(
     Ok(tokens)
 }
 
-fn parse_prerelease(pre_str: &str) -> Result<Vec<PrereleaseId>, SemVerError> {
+/// Parses and validates a SemVer 2.0.0 pre-release identifier sequence.
+pub fn parse_prerelease(pre_str: &str) -> Result<Vec<PrereleaseId>, SemVerError> {
     split_ident_tokens(pre_str, "pre-release")?
         .into_iter()
         .map(|token| {
@@ -368,7 +421,8 @@ fn parse_prerelease(pre_str: &str) -> Result<Vec<PrereleaseId>, SemVerError> {
         .collect()
 }
 
-fn parse_build(build_str: &str) -> Result<Vec<String>, SemVerError> {
+/// Parses and validates a SemVer 2.0.0 build metadata identifier sequence.
+pub fn parse_build(build_str: &str) -> Result<Vec<String>, SemVerError> {
     Ok(split_ident_tokens(build_str, "build metadata")?
         .into_iter()
         .map(str::to_owned)
@@ -376,117 +430,4 @@ fn parse_build(build_str: &str) -> Result<Vec<String>, SemVerError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::hash_map::DefaultHasher;
-
-    fn hash_of(v: &Version) -> u64 {
-        let mut hasher = DefaultHasher::new();
-        v.hash(&mut hasher);
-        hasher.finish()
-    }
-
-    #[test]
-    fn parse_valid_versions_and_display_canonical() {
-        #[rustfmt::skip]
-        let cases = [
-            ("0.0.0", "0.0.0"), ("1.2.3", "1.2.3"), ("v1.2.3", "1.2.3"),
-            ("v1.2.3-alpha.1+build.001", "1.2.3-alpha.1+build.001"),
-            ("1.0.0-0", "1.0.0-0"), ("1.0.0-01a", "1.0.0-01a"), ("1.0.0-0-1", "1.0.0-0-1"),
-            ("1.0.0+001", "1.0.0+001"), ("1.0.0+build-1", "1.0.0+build-1"), ("1.0.0--", "1.0.0--"),
-            (
-                "18446744073709551615.18446744073709551615.18446744073709551615-18446744073709551615",
-                "18446744073709551615.18446744073709551615.18446744073709551615-18446744073709551615",
-            ),
-        ];
-
-        for (input, expected) in cases {
-            let v = Version::parse(input).unwrap_or_else(|e| panic!("failed on {input}: {e}"));
-            assert_eq!(v.to_string(), expected, "input={input}");
-        }
-
-        let build_hyphen = Version::parse("1.0.0+build-1").unwrap();
-        assert!(build_hyphen.pre.is_empty());
-        assert_eq!(build_hyphen.build, vec!["build-1"]);
-    }
-
-    #[test]
-    fn parse_rejects_invalid_versions() {
-        #[rustfmt::skip]
-        let invalid = [
-            "", " 1.2.3", "1.2.3 ", "1.2.3\n", "V1.2.3", "vv1.2.3",
-            "01.2.3", "1.02.3", "1.2.03", "1.0.0-01", "1.0.0-00",
-            "1.2", "1.2.3.4", "1.0.0-", "1.0.0+", "1.0.0-+build", "1.0.0-alpha+",
-            "1.0.0-a..b", "1.0.0-.a", "1.0.0-a.", "1.0.0+a..b", "1.0.0+.a", "1.0.0+a.",
-            "1.0.0-alpha_1", "1.0.0+build$1", "1.0.0+a+b", "+1.2.3", "-1.2.3", "1.+2.3",
-            "18446744073709551616.0.0", "1.0.0-18446744073709551616",
-        ];
-
-        for input in invalid {
-            assert!(
-                Version::parse(input).is_err(),
-                "expected '{input}' to fail parsing"
-            );
-        }
-    }
-
-    #[test]
-    fn precedence_ordering_and_build_metadata_equality() {
-        #[rustfmt::skip]
-        let chain = [
-            "1.0.0-1", "1.0.0-2", "1.0.0-10", "1.0.0-alpha", "1.0.0-alpha.1",
-            "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11",
-            "1.0.0-rc.1", "1.0.0", "1.0.1", "1.1.0", "2.0.0",
-        ];
-        let parsed: Vec<Version> = chain.iter().map(|s| s.parse().unwrap()).collect();
-        for pair in parsed.windows(2) {
-            assert!(pair[0] < pair[1], "expected {} < {}", pair[0], pair[1]);
-        }
-
-        let a: Version = "1.0.0-alpha+001".parse().unwrap();
-        let b: Version = "1.0.0-alpha+exp.sha.5114f85".parse().unwrap();
-        assert_eq!(a, b);
-        assert_eq!(a.cmp(&b), Ordering::Equal);
-        assert_eq!(hash_of(&a), hash_of(&b));
-        assert!(!a.eq_exact(&b));
-        assert!(a.eq_exact(&"v1.0.0-alpha+001".parse().unwrap()));
-    }
-
-    #[test]
-    fn bump_standard_prerelease_and_overflow() {
-        use BumpKind::*;
-        #[rustfmt::skip]
-        let cases = [
-            ("1.2.3", Patch, "1.2.4"), ("1.2.3", Minor, "1.3.0"), ("1.2.3", Major, "2.0.0"),
-            ("v0.1.0+build.5", Patch, "0.1.1"),
-            ("0.0.0-alpha", Patch, "0.0.0"), ("0.0.0-alpha", Minor, "0.0.0"), ("0.0.0-alpha", Major, "0.0.0"),
-            ("1.2.3-alpha.1+b1", Patch, "1.2.3"), ("1.2.0-rc.1", Patch, "1.2.0"),
-            ("1.2.0-alpha.1", Minor, "1.2.0"), ("1.2.3-alpha.1", Minor, "1.3.0"),
-            ("2.0.0-rc.1", Major, "2.0.0"), ("1.2.3-alpha.1", Major, "2.0.0"), ("1.0.1-alpha.1", Major, "2.0.0"),
-            ("18446744073709551615.0.0-alpha", Major, "18446744073709551615.0.0"),
-        ];
-
-        for (input, kind, expected) in cases {
-            let bumped = input.parse::<Version>().unwrap().bump(kind).unwrap();
-            assert_eq!(bumped.to_string(), expected, "input={input}, kind={kind:?}");
-        }
-
-        #[rustfmt::skip]
-        let overflows = [
-            ("18446744073709551615.0.0", Major), ("18446744073709551615.1.0-alpha", Major),
-            ("1.18446744073709551615.0", Minor), ("1.18446744073709551615.1-alpha", Minor),
-            ("1.2.18446744073709551615", Patch),
-        ];
-        for (input, kind) in overflows {
-            let res = input.parse::<Version>().unwrap().bump(kind);
-            assert!(matches!(res, Err(SemVerError::BumpOverflow(_))));
-        }
-
-        for bad in ["premajor", "PATCH"] {
-            assert!(matches!(
-                bad.parse::<BumpKind>(),
-                Err(SemVerError::InvalidBumpKind(_))
-            ));
-        }
-    }
-}
+mod tests;
