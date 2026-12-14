@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 12,
-    "total_pages": 18
+    "total_sources_ingested": 14,
+    "total_pages": 21
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -186,13 +186,41 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-007-release-automation.md": {
+      "content_hash": "sha256:f11ff89070161e416647cfdce01c9c28cb7adc62060b2629a58bbc86f1cd19cf",
+      "last_ingested": "2026-12-14T21:52:56Z",
+      "pages_produced": [
+        "concepts/release-automation.md",
+        "concepts/cli-architecture.md",
+        "concepts/structured-json-and-changelog.md",
+        "concepts/git-tag-creation.md",
+        "modules/release.md",
+        "references/wo-007-release-automation.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/5be64b82e99ea963875a8b63ca85b1ce43466666": {
+      "content_hash": "sha256:d87368f21edd3471d55d675d6f0ac962a1a9e1d2b1c4ff02674a52dfb0820e86",
+      "last_ingested": "2026-12-14T21:52:56Z",
+      "pages_produced": [
+        "concepts/release-automation.md",
+        "concepts/cli-architecture.md",
+        "concepts/structured-json-and-changelog.md",
+        "concepts/git-tag-creation.md",
+        "modules/release.md",
+        "references/wo-007-release-automation.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T21:07:35Z",
-      "last_commit_synced": "4661860d0242a6c9482e1623061cad66b0fe4cbc",
+      "last_synced": "2026-12-14T21:52:56Z",
+      "last_commit_synced": "5be64b82e99ea963875a8b63ca85b1ce43466666",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
@@ -200,18 +228,21 @@
         "concepts/conventional-commits.md",
         "concepts/git-tag-creation.md",
         "concepts/structured-json-and-changelog.md",
+        "concepts/release-automation.md",
         "modules/semver.md",
         "modules/main.md",
         "modules/git.md",
         "modules/commits.md",
         "modules/changelog.md",
         "modules/json.md",
+        "modules/release.md",
         "references/wo-001-semver-core-cli.md",
         "references/wo-002-git-tag-discovery.md",
         "references/wo-003-conventional-commits.md",
         "references/wo-004-prerelease-and-build.md",
         "references/wo-005-tag-command.md",
-        "references/wo-006-json-and-changelog.md"
+        "references/wo-006-json-and-changelog.md",
+        "references/wo-007-release-automation.md"
       ]
     }
   }

@@ -17,6 +17,8 @@ relationships:
     type: derived_from
   - target: "[[references/wo-006-json-and-changelog]]"
     type: derived_from
+  - target: "[[references/wo-007-release-automation]]"
+    type: related_to
   - target: "[[concepts/semver-2-0-0-core]]"
     type: uses
   - target: "[[concepts/git-tag-discovery]]"
@@ -26,6 +28,8 @@ relationships:
   - target: "[[concepts/conventional-commits]]"
     type: uses
   - target: "[[concepts/structured-json-and-changelog]]"
+    type: related_to
+  - target: "[[concepts/release-automation]]"
     type: related_to
   - target: "[[modules/main]]"
     type: related_to
@@ -38,6 +42,8 @@ relationships:
   - target: "[[modules/json]]"
     type: related_to
   - target: "[[modules/changelog]]"
+    type: related_to
+  - target: "[[modules/release]]"
     type: related_to
 sources:
   - "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md"
@@ -53,8 +59,10 @@ sources:
   - "repo:git-semver/commit/723437ddbb83ad8f181d2b18e9cc0a82b2d839a7"
   - "repo:git-semver/docs/work-orders/WO-006-json-and-changelog.md"
   - "repo:git-semver/commit/4661860d0242a6c9482e1623061cad66b0fe4cbc"
+  - "repo:git-semver/docs/work-orders/WO-007-release-automation.md"
+  - "repo:git-semver/commit/5be64b82e99ea963875a8b63ca85b1ce43466666"
 summary: >-
-    Zero-dependency Rust 2021 modular layout separating a thin CLI entrypoint (src/main.rs) from SemVer, Git, Commits, Changelog, and JSON modules under 500 lines.
+    Zero-dependency Rust 2021 modular layout separating a thin CLI entrypoint (src/main.rs) from core modules and tools/release.sh under 500 lines.
 provenance:
   extracted: 0.92
   inferred: 0.08
@@ -65,7 +73,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T00:01:18Z
-updated: 2026-12-14T21:07:35Z
+updated: 2026-12-14T21:52:56Z
 ---
 
 # Zero-Dependency Modular CLI Architecture
@@ -81,7 +89,8 @@ updated: 2026-12-14T21:07:35Z
 ### Thin Entrypoint & `< 500` Line Module Boundary
 - `src/main.rs` ([[modules/main]], `497` lines) owns only argument collection, flag/subcommand dispatch, `CliOutput` (`Line`/`Raw`) vs. `stderr` output formatting, and `ExitCode` mapping.
 - Core logic lives in focused sibling modules under `src/`—`src/semver/` ([[modules/semver]], `src/semver/mod.rs` at `433` lines + `src/semver/tests.rs` at `229` lines), `src/commits.rs` ([[modules/commits]], `369` lines), `src/changelog.rs` ([[modules/changelog]], `230` lines), `src/json.rs` ([[modules/json]], `302` lines), and `src/git/` ([[modules/git]], `src/git/mod.rs` at `350` lines, `src/git/tag.rs` at `139` lines, `src/git/changelog.rs` at `115` lines, `src/git/tests.rs` at `294` lines, `src/git/tag_tests.rs` at `310` lines, and `src/git/changelog_tests.rs` at `176` lines)—keeping every source file strictly below `500` lines.
-- Partitioning black-box CLI integration tests across `tests/cli.rs` (`487` lines), `tests/prerelease_cli.rs` (`432` lines), `tests/tag_cli.rs` (`475` lines), and `tests/changelog_cli.rs` (`468` lines) keeps every test file and source module below the `500`-line ceiling. ^[inferred]
+- Partitioning black-box integration tests across `tests/cli.rs` (`487` lines), `tests/prerelease_cli.rs` (`432` lines), `tests/tag_cli.rs` (`475` lines), `tests/changelog_cli.rs` (`468` lines), and `tests/release_script.rs` (`493` lines) keeps every test file, source module, and `tools/release.sh` ([[modules/release]], `474` lines) strictly below the `500`-line ceiling. ^[inferred]
+- In [[references/wo-007-release-automation]], release orchestration ([[concepts/release-automation]]) was placed in `tools/release.sh` with `.gitignore` ignoring `dist/` and a copy-ready `.github/workflows/release.yml` template documented in `docs/RELEASE.md` (`237` lines) because `scripts/` and `.github/` are protected factory paths and `src/`/`Cargo.toml` remained untouched.
 
 ### Scriptable I/O & Strict CLI Validation Contract
 - **Supported commands:** `--help` / `-h`, `--version` / `-V` (`git-semver <CARGO_PKG_VERSION>`), `current [--repo <path>] [--json]`, `next [--repo <path>] [--pre <id>] [--build <meta>] [--json]`, `tag [--repo <path>] [--pre <id>] [--build <meta>] [--prefix <str>] [--lightweight] [--allow-dirty] [--dry-run] [--json]`, `changelog [--repo <path>] [--from <ref>] [--to <ref>] [--json]`, `parse <version> [--json]`, and `bump <major|minor|patch> <version> [--pre <id>] [--build <meta>] [--json]` (flags in any position relative to ordered positionals).
@@ -92,8 +101,8 @@ updated: 2026-12-14T21:07:35Z
 
 ### Three-Layer Verification & Per-UID Builds
 - **Unit tests** (`src/semver/tests.rs`, `src/commits.rs`, `src/changelog.rs`, `src/json.rs`, `src/git/tests.rs`, `src/git/tag_tests.rs`, `src/git/changelog_tests.rs`): validate SemVer parsing/precedence/bumping, Conventional Commits parsing/aggregation, changelog grouping/rendering, RFC 8259 JSON escaping/schemas, read-only Git discovery/range resolution, and local tag pre-flight checks/creation.
-- **Rust integration tests** (`tests/cli.rs`, `tests/prerelease_cli.rs`, `tests/tag_cli.rs`, `tests/changelog_cli.rs`): execute the compiled `git-semver` binary via `env!("CARGO_BIN_EXE_git-semver")` across valid/invalid CLI matrices, `--json` schemas, `changelog` ranges, flag permutations, and `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE` pollution checks.
-- **Black-box acceptance tests** (`tests/acceptance/wo_001_semver_core_cli.sh` at `251` lines; `tests/acceptance/wo_002_git_tag_discovery.sh` at `339` lines; `tests/acceptance/wo_003_conventional_commits.sh` at `509` lines; `tests/acceptance/wo_004_prerelease_and_build.sh` at `425` lines; `tests/acceptance/wo_005_tag_command.sh` at `654` lines; `tests/acceptance/wo_006_json_and_changelog.sh` at `648` lines): run the built binary inside isolated `mktemp -d` Git repositories without mutating the workspace clone.
+- **Rust integration tests** (`tests/cli.rs`, `tests/prerelease_cli.rs`, `tests/tag_cli.rs`, `tests/changelog_cli.rs`, `tests/release_script.rs`): execute the compiled `git-semver` binary via `env!("CARGO_BIN_EXE_git-semver")` across valid/invalid CLI matrices, `--json` schemas, `changelog` ranges, flag permutations, `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE` pollution checks, and `tools/release.sh` release workflows (stubbed and real host builds).
+- **Black-box acceptance tests** (`tests/acceptance/wo_001_semver_core_cli.sh` at `251` lines; `tests/acceptance/wo_002_git_tag_discovery.sh` at `339` lines; `tests/acceptance/wo_003_conventional_commits.sh` at `509` lines; `tests/acceptance/wo_004_prerelease_and_build.sh` at `425` lines; `tests/acceptance/wo_005_tag_command.sh` at `654` lines; `tests/acceptance/wo_006_json_and_changelog.sh` at `648` lines; `tests/acceptance/wo_007_release_automation.sh` at `696` lines): run the built binary and release script inside isolated `mktemp -d` Git repositories without mutating the workspace clone.
 - `./scripts/verify.sh` enforces `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` using per-UID `CARGO_TARGET_DIR="/tmp/cargo-target-$(id -u)"`.
 
 ## Open Questions
@@ -106,17 +115,20 @@ updated: 2026-12-14T21:07:35Z
 - [[modules/commits]] — Conventional Commits 1.0.0 parser and bump aggregator
 - [[modules/changelog]] — changelog grouping and Markdown rendering module
 - [[modules/json]] — zero-dependency RFC 8259 JSON serialization module
+- [[modules/release]] — self-hosting `tools/release.sh` release script and `tests/release_script.rs`
 - [[concepts/semver-2-0-0-core]] — SemVer 2.0.0 rules enforced behind the CLI
 - [[concepts/git-tag-discovery]] — Git tag discovery and tie-breaking semantics
 - [[concepts/git-tag-creation]] — pre-flight safety guardrails and deterministic local tag creation
 - [[concepts/conventional-commits]] — Conventional Commits parsing and `next` version calculation
 - [[concepts/structured-json-and-changelog]] — `--json` output schemas and `changelog` subcommand model
+- [[concepts/release-automation]] — self-hosting release orchestration and multi-OS packaging
 - [[references/wo-001-semver-core-cli]] — WO-001 scope and initial CLI baseline
 - [[references/wo-002-git-tag-discovery]] — WO-002 scope adding `current`
 - [[references/wo-003-conventional-commits]] — WO-003 scope adding `next` and `src/commits.rs`
 - [[references/wo-004-prerelease-and-build]] — WO-004 scope adding `--pre`/`--build` and splitting `src/semver/`
 - [[references/wo-005-tag-command]] — WO-005 scope adding `tag`, `FlagSpec`, and `src/git/tag.rs`
 - [[references/wo-006-json-and-changelog]] — WO-006 scope adding `--json` and `changelog`
+- [[references/wo-007-release-automation]] — WO-007 scope adding `tools/release.sh`, `docs/RELEASE.md`, and release tests
 
 ## Sources
 - `docs/work-orders/WO-001-semver-core-cli.md`
@@ -125,9 +137,13 @@ updated: 2026-12-14T21:07:35Z
 - `docs/work-orders/WO-004-prerelease-and-build.md`
 - `docs/work-orders/WO-005-tag-command.md`
 - `docs/work-orders/WO-006-json-and-changelog.md`
+- `docs/work-orders/WO-007-release-automation.md`
 - `docs/adrs/ADR-001-zero-dependency-modular-rust-cli.md`
 - `Cargo.toml`
 - `Cargo.lock`
+- `.gitignore`
+- `docs/RELEASE.md`
+- `tools/release.sh`
 - `src/main.rs`
 - `src/semver/mod.rs`
 - `src/semver/tests.rs`
@@ -144,10 +160,12 @@ updated: 2026-12-14T21:07:35Z
 - `tests/prerelease_cli.rs`
 - `tests/tag_cli.rs`
 - `tests/changelog_cli.rs`
+- `tests/release_script.rs`
 - `tests/acceptance/wo_001_semver_core_cli.sh`
 - `tests/acceptance/wo_002_git_tag_discovery.sh`
 - `tests/acceptance/wo_003_conventional_commits.sh`
 - `tests/acceptance/wo_004_prerelease_and_build.sh`
 - `tests/acceptance/wo_005_tag_command.sh`
 - `tests/acceptance/wo_006_json_and_changelog.sh`
+- `tests/acceptance/wo_007_release_automation.sh`
 - `scripts/verify.sh`

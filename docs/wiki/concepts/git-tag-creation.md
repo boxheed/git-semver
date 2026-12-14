@@ -9,6 +9,8 @@ relationships:
     type: derived_from
   - target: "[[references/wo-006-json-and-changelog]]"
     type: related_to
+  - target: "[[references/wo-007-release-automation]]"
+    type: related_to
   - target: "[[concepts/git-tag-discovery]]"
     type: uses
   - target: "[[concepts/conventional-commits]]"
@@ -19,17 +21,23 @@ relationships:
     type: related_to
   - target: "[[concepts/structured-json-and-changelog]]"
     type: related_to
+  - target: "[[concepts/release-automation]]"
+    type: related_to
   - target: "[[modules/git]]"
     type: related_to
   - target: "[[modules/main]]"
     type: related_to
   - target: "[[modules/json]]"
     type: related_to
+  - target: "[[modules/release]]"
+    type: related_to
 sources:
   - "repo:git-semver/docs/work-orders/WO-005-tag-command.md"
   - "repo:git-semver/commit/723437ddbb83ad8f181d2b18e9cc0a82b2d839a7"
   - "repo:git-semver/docs/work-orders/WO-006-json-and-changelog.md"
   - "repo:git-semver/commit/4661860d0242a6c9482e1623061cad66b0fe4cbc"
+  - "repo:git-semver/docs/work-orders/WO-007-release-automation.md"
+  - "repo:git-semver/commit/5be64b82e99ea963875a8b63ca85b1ce43466666"
 summary: >-
     Pre-flight safety guardrails, working-tree cleanliness checks, ref-format validation, --dry-run parity, TagResult output, and unsigned local tag creation.
 provenance:
@@ -42,7 +50,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T20:42:53Z
-updated: 2026-12-14T21:07:35Z
+updated: 2026-12-14T21:52:56Z
 ---
 
 # Safe Local Git Tag Creation
@@ -69,28 +77,34 @@ Every `create_tag` invocation (including `--dry-run`) enforces five checks befor
 ### Design Trade-offs
 - Enforcing `git check-ref-format` and leading-`-` rejection in Rust before checking `--dry-run` guarantees `--dry-run` cannot preview a tag name that real `git tag` would reject. ^[inferred]
 - Isolating `create_tag` in `src/git/tag.rs` rather than adding write logic directly to `src/git/mod.rs` keeps read-only discovery (`current`, `next`, `changelog`) separated from tag mutation and keeps every source file well under `500` lines. ^[inferred]
+- **Self-hosting release composition (`WO-007`):** `tools/release.sh` ([[modules/release]], [[concepts/release-automation]]) relies on `tag --dry-run --json` during read-only pre-flight (reusing all five guardrails and enforcing an extra `/`, `\`, and `..` path-safety check on `.tag`), runs Cargo verification and isolated `mktemp -d` packaging first, and executes `git-semver tag --json` (forwarding `--pre`, `--build`, `--prefix`, `--lightweight`, and `--allow-dirty`) only after staging succeeds.
 
 ## Open Questions
-- Whether future remote/release workflows (`push` or signed tags) will remain out of scope or introduce opt-in signing flags beyond `WO-006`. ^[inferred]
+- [[references/wo-007-release-automation]] kept local `tools/release.sh` execution strictly push-free (leaving `git push origin <tag>` manual); whether opt-in GPG/SSH signing flags will be introduced later remains open. ^[inferred]
 
 ## Related
 - [[modules/git]] — `src/git/tag.rs` and `src/git/mod.rs` implementation
 - [[modules/main]] — `git-semver tag` CLI flag parsing (`TagArgs`, `FlagSpec`) and dispatch
 - [[modules/json]] — `render_tag(&TagResult)` serializer for `tag --json`
+- [[modules/release]] — self-hosting `tools/release.sh` caller of `tag --dry-run --json` and `tag --json`
 - [[concepts/git-tag-discovery]] — read-only repo inspection and reachable tag selection reused here
 - [[concepts/conventional-commits]] — `highest_bump` logic governing whether a bump exists
 - [[concepts/semver-2-0-0-core]] — `Version::bump_with_options` version computation
 - [[concepts/cli-architecture]] — `--prefix`, boolean flag rules, and `stdout`/`stderr` error contract
 - [[concepts/structured-json-and-changelog]] — `tag --json` schema and error guarantees
+- [[concepts/release-automation]] — rollback-safe release orchestration wrapping `git-semver tag`
 - [[references/wo-005-tag-command]] — Work Order `WO-005` specification and verification summary
 - [[references/wo-006-json-and-changelog]] — Work Order `WO-006` introducing `TagResult` and `tag --json`
+- [[references/wo-007-release-automation]] — Work Order `WO-007` composing `tag --dry-run` and `tag` in `tools/release.sh`
 
 ## Sources
 - `docs/work-orders/WO-005-tag-command.md`
 - `docs/work-orders/WO-006-json-and-changelog.md`
+- `docs/work-orders/WO-007-release-automation.md`
 - `src/git/tag.rs` (commits `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`, `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
 - `src/git/mod.rs` (commits `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`, `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
 - `src/git/tag_tests.rs`
+- `tools/release.sh`
 - `tests/tag_cli.rs`
 - `tests/changelog_cli.rs`
 - `tests/acceptance/wo_005_tag_command.sh`
