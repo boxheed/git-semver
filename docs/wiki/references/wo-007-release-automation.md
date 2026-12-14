@@ -32,7 +32,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T21:52:56Z
-updated: 2026-12-14T21:52:56Z
+updated: 2026-12-14T23:02:07Z
 ---
 
 # WO-007: Self-Hosting Release Automation & Multi-OS Packaging
@@ -65,6 +65,7 @@ Work Order `WO-007` (`feat/wo-007-release-automation`, building on [[references/
 - [[concepts/git-tag-creation]] — five pre-flight guardrails and `--dry-run` parity reused before local tagging
 - [[modules/release]] — `tools/release.sh` implementation and `tests/release_script.rs` harness
 - [[references/wo-006-json-and-changelog]] — prerequisite Work Order delivering `--json` and `changelog`
+- [[references/wo-008-github-main-release-action]] — follow-up Work Order unifying `tools/release.sh` with `workflows/release.yml` and adding `--allow-local-tag` (requiring `tests/acceptance/wo_007_release_automation.sh` to unset `CI` and pass `--allow-local-tag`)
 
 ## Sources
 - `docs/work-orders/WO-007-release-automation.md`

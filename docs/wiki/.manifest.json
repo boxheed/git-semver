@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 14,
-    "total_pages": 21
+    "total_sources_ingested": 16,
+    "total_pages": 22
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -214,13 +214,43 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-008-github-main-release-action.md": {
+      "content_hash": "sha256:64006e05921c1356443faf2672fae542ad4dd9fa22295b3fd5b6b6becf360c23",
+      "last_ingested": "2026-12-14T23:02:07Z",
+      "pages_produced": [
+        "concepts/release-automation.md",
+        "concepts/cli-architecture.md",
+        "concepts/structured-json-and-changelog.md",
+        "concepts/git-tag-creation.md",
+        "modules/release.md",
+        "references/wo-007-release-automation.md",
+        "references/wo-008-github-main-release-action.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/763a93b75043c1051fbef707e5bba142f09243ed": {
+      "content_hash": "sha256:12b967a87a2531fd747619767f7f616c1119470aef95ceaa00b6610d3750f668",
+      "last_ingested": "2026-12-14T23:02:07Z",
+      "pages_produced": [
+        "concepts/release-automation.md",
+        "concepts/cli-architecture.md",
+        "concepts/structured-json-and-changelog.md",
+        "concepts/git-tag-creation.md",
+        "modules/release.md",
+        "references/wo-007-release-automation.md",
+        "references/wo-008-github-main-release-action.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T21:52:56Z",
-      "last_commit_synced": "5be64b82e99ea963875a8b63ca85b1ce43466666",
+      "last_synced": "2026-12-14T23:02:07Z",
+      "last_commit_synced": "763a93b75043c1051fbef707e5bba142f09243ed",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
@@ -242,7 +272,8 @@
         "references/wo-004-prerelease-and-build.md",
         "references/wo-005-tag-command.md",
         "references/wo-006-json-and-changelog.md",
-        "references/wo-007-release-automation.md"
+        "references/wo-007-release-automation.md",
+        "references/wo-008-github-main-release-action.md"
       ]
     }
   }

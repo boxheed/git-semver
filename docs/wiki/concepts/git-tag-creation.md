@@ -11,6 +11,8 @@ relationships:
     type: related_to
   - target: "[[references/wo-007-release-automation]]"
     type: related_to
+  - target: "[[references/wo-008-github-main-release-action]]"
+    type: related_to
   - target: "[[concepts/git-tag-discovery]]"
     type: uses
   - target: "[[concepts/conventional-commits]]"
@@ -38,6 +40,8 @@ sources:
   - "repo:git-semver/commit/4661860d0242a6c9482e1623061cad66b0fe4cbc"
   - "repo:git-semver/docs/work-orders/WO-007-release-automation.md"
   - "repo:git-semver/commit/5be64b82e99ea963875a8b63ca85b1ce43466666"
+  - "repo:git-semver/docs/work-orders/WO-008-github-main-release-action.md"
+  - "repo:git-semver/commit/763a93b75043c1051fbef707e5bba142f09243ed"
 summary: >-
     Pre-flight safety guardrails, working-tree cleanliness checks, ref-format validation, --dry-run parity, TagResult output, and unsigned local tag creation.
 provenance:
@@ -50,7 +54,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T20:42:53Z
-updated: 2026-12-14T21:52:56Z
+updated: 2026-12-14T23:02:07Z
 ---
 
 # Safe Local Git Tag Creation
@@ -77,10 +81,10 @@ Every `create_tag` invocation (including `--dry-run`) enforces five checks befor
 ### Design Trade-offs
 - Enforcing `git check-ref-format` and leading-`-` rejection in Rust before checking `--dry-run` guarantees `--dry-run` cannot preview a tag name that real `git tag` would reject. ^[inferred]
 - Isolating `create_tag` in `src/git/tag.rs` rather than adding write logic directly to `src/git/mod.rs` keeps read-only discovery (`current`, `next`, `changelog`) separated from tag mutation and keeps every source file well under `500` lines. ^[inferred]
-- **Self-hosting release composition (`WO-007`):** `tools/release.sh` ([[modules/release]], [[concepts/release-automation]]) relies on `tag --dry-run --json` during read-only pre-flight (reusing all five guardrails and enforcing an extra `/`, `\`, and `..` path-safety check on `.tag`), runs Cargo verification and isolated `mktemp -d` packaging first, and executes `git-semver tag --json` (forwarding `--pre`, `--build`, `--prefix`, `--lightweight`, and `--allow-dirty`) only after staging succeeds.
+- **Self-hosting release composition (`WO-007` & `WO-008`):** `tools/release.sh` ([[modules/release]], [[concepts/release-automation]]) enforces a `--allow-local-tag` / `CI=true` guardrail for non-dry-run invocations so accidental local runs do not collide with main-branch CI releases; once permitted, it relies on `tag --dry-run --json` during read-only pre-flight (reusing all five guardrails and enforcing an extra `/`, `\`, and `..` path-safety check on `.tag`), runs Cargo verification and isolated `mktemp -d` packaging first, and executes `git-semver tag --json` (forwarding `--pre`, `--build`, `--prefix`, `--lightweight`, and `--allow-dirty`) only after staging succeeds. In `workflows/release.yml`, `plan-and-tag` runs `tools/release.sh` with `CI=true` and pushes `refs/tags/<tag>`.
 
 ## Open Questions
-- [[references/wo-007-release-automation]] kept local `tools/release.sh` execution strictly push-free (leaving `git push origin <tag>` manual); whether opt-in GPG/SSH signing flags will be introduced later remains open. ^[inferred]
+- [[references/wo-007-release-automation]] and [[references/wo-008-github-main-release-action]] keep `tools/release.sh` itself strictly push-free (only `workflows/release.yml` pushes `refs/tags/<tag>` in CI); whether opt-in GPG/SSH signing flags will be introduced later remains open. ^[inferred]
 
 ## Related
 - [[modules/git]] — `src/git/tag.rs` and `src/git/mod.rs` implementation
@@ -96,15 +100,18 @@ Every `create_tag` invocation (including `--dry-run`) enforces five checks befor
 - [[references/wo-005-tag-command]] — Work Order `WO-005` specification and verification summary
 - [[references/wo-006-json-and-changelog]] — Work Order `WO-006` introducing `TagResult` and `tag --json`
 - [[references/wo-007-release-automation]] — Work Order `WO-007` composing `tag --dry-run` and `tag` in `tools/release.sh`
+- [[references/wo-008-github-main-release-action]] — Work Order `WO-008` adding `--allow-local-tag` / `CI=true` guardrails and `refs/tags/<tag>` CI push
 
 ## Sources
 - `docs/work-orders/WO-005-tag-command.md`
 - `docs/work-orders/WO-006-json-and-changelog.md`
 - `docs/work-orders/WO-007-release-automation.md`
+- `docs/work-orders/WO-008-github-main-release-action.md`
 - `src/git/tag.rs` (commits `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`, `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
 - `src/git/mod.rs` (commits `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`, `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
 - `src/git/tag_tests.rs`
 - `tools/release.sh`
+- `workflows/release.yml`
 - `tests/tag_cli.rs`
 - `tests/changelog_cli.rs`
 - `tests/acceptance/wo_005_tag_command.sh`

@@ -9,6 +9,8 @@ relationships:
     type: derived_from
   - target: "[[references/wo-007-release-automation]]"
     type: related_to
+  - target: "[[references/wo-008-github-main-release-action]]"
+    type: related_to
   - target: "[[concepts/cli-architecture]]"
     type: extends
   - target: "[[concepts/conventional-commits]]"
@@ -38,6 +40,8 @@ sources:
   - "repo:git-semver/commit/4661860d0242a6c9482e1623061cad66b0fe4cbc"
   - "repo:git-semver/docs/work-orders/WO-007-release-automation.md"
   - "repo:git-semver/commit/5be64b82e99ea963875a8b63ca85b1ce43466666"
+  - "repo:git-semver/docs/work-orders/WO-008-github-main-release-action.md"
+  - "repo:git-semver/commit/763a93b75043c1051fbef707e5bba142f09243ed"
 summary: >-
     Zero-dependency RFC 8259 --json schemas across all six git-semver subcommands plus Conventional Commits changelog range resolution and Markdown/JSON rendering.
 provenance:
@@ -50,7 +54,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T21:07:35Z
-updated: 2026-12-14T21:52:56Z
+updated: 2026-12-14T23:02:07Z
 ---
 
 # Structured `--json` Output & Changelog Generation
@@ -89,11 +93,14 @@ updated: 2026-12-14T21:52:56Z
 - **Markdown rendering:** Emits only non-empty sections in fixed order (`## Breaking Changes`, `## Features`, `## Bug Fixes`), separated by one blank line (`\n\n`) with no `# Changelog` title, formatting bullets as `- **<scope>:** <description> (<7-char-hash>)` or `- <description> (<7-char-hash>)`, and emitting `0` bytes (`CliOutput::Raw`) when all sections are empty.
 - Reusing `discover_highest_tag_from` and `commits::parse_commit` guarantees `changelog` shares identical tag-precedence and breaking-change semantics with `current`, `next`, and `tag`. ^[inferred]
 
-### Self-Hosting Release Automation Consumers (`WO-007`)
-- `tools/release.sh` ([[modules/release]], [[concepts/release-automation]]) consumes these contracts directly via `jq` and Markdown composition:
-  - Queries `next --repo ... --json` (reading `.current` and `.bump`, failing if `bump` is `null`) and `tag --repo ... --dry-run --json` / `tag --repo ... --json` (reading `.tag`, `.version`, and `.kind`).
-  - Invokes `changelog --repo ...` *before* local tag creation so `<previous-winning-tag>..HEAD` populates `RELEASE_NOTES.md` (`# Release <tag>\n\n<changelog>` when non-empty, or `# Release <tag>` when empty).
-  - The copy-ready GitHub Actions workflow template in `docs/RELEASE.md` invokes `git-semver changelog --to "$TAG"` after tag push to populate both per-target archive `RELEASE_NOTES.md` files and the GitHub Release body.
+### Self-Hosting Release Automation Consumers (`WO-007` & `WO-008`)
+- `tools/release.sh` and `workflows/release.yml` ([[modules/release]], [[concepts/release-automation]]) consume these contracts directly via `jq` and Markdown composition:
+  - `workflows/release.yml`'s `plan-and-tag` job queries `git-semver next --json` first (checking `.bump` and `.next`, cleanly skipping with `should_release=false` when `bump == null`) before invoking `tools/release.sh --dry-run` and `tools/release.sh` with `CI=true`.
+  - `tools/release.sh` queries `next --repo ... --json` (reading `.current` and `.bump`, failing if `bump` is `null`) and `tag --repo ... --dry-run --json` / `tag --repo ... --json` (reading `.tag`, `.version`, and `.kind`).
+  - `tools/release.sh` invokes `changelog --repo ...` *before* local tag creation so `<previous-winning-tag>..HEAD` populates `RELEASE_NOTES.md` (`# Release <tag>\n\n<changelog>` when non-empty, or `# Release <tag>` when empty), which `plan-and-tag` uploads as `release-notes` for `build-matrix` and `publish-release`.
+
+## History
+- Prior to `WO-008` (`2026-12-14`, replaced by `workflows/release.yml` delegating `RELEASE_NOTES.md` generation to `tools/release.sh`): the copy-ready GitHub Actions workflow template in `docs/RELEASE.md` invoked `git-semver changelog --to "$TAG"` inline after `v*` tag push.
 
 ## Open Questions
 - None currently open for `WO-006`; template customization, commit URLs, and writing `CHANGELOG.md` directly remain explicit non-goals. ^[inferred]
@@ -112,16 +119,19 @@ updated: 2026-12-14T21:52:56Z
 - [[concepts/release-automation]] — self-hosting release pipeline and `RELEASE_NOTES.md` generation
 - [[references/wo-006-json-and-changelog]] — Work Order `WO-006` specification and merge summary
 - [[references/wo-007-release-automation]] — Work Order `WO-007` self-hosting release script and CI template
+- [[references/wo-008-github-main-release-action]] — Work Order `WO-008` unifying `next --json` gating and `tools/release.sh` notes generation in `workflows/release.yml`
 
 ## Sources
 - `docs/work-orders/WO-006-json-and-changelog.md`
 - `docs/work-orders/WO-007-release-automation.md`
+- `docs/work-orders/WO-008-github-main-release-action.md`
 - `src/json.rs` (commit `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
 - `src/changelog.rs` (commit `4661860d0242a6c9482e1623061cad66b0fe4cbc`)
 - `src/git/changelog.rs`
 - `src/commits.rs`
 - `src/main.rs`
 - `tools/release.sh`
+- `workflows/release.yml`
 - `docs/RELEASE.md`
 - `tests/changelog_cli.rs`
 - `tests/acceptance/wo_006_json_and_changelog.sh`
