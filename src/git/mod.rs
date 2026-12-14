@@ -6,9 +6,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use crate::semver::Version;
+mod tag;
 
-/// Errors returned during read-only Git repository inspection and tag discovery.
+use crate::semver::{SemVerError, Version};
+
+pub use tag::{create_tag, TagOptions};
+
+/// Errors returned during Git repository inspection, tag discovery, and tag creation.
 #[derive(Debug)]
 pub enum GitError {
     PathNotFound(PathBuf),
@@ -19,6 +23,12 @@ pub enum GitError {
     },
     NotAGitRepository(PathBuf),
     InvalidHead(PathBuf),
+    UnbornHead(PathBuf),
+    NoBumpRequired(Version),
+    DirtyWorkingTree(PathBuf),
+    InvalidTagName(String),
+    TagAlreadyExists(String),
+    SemVer(SemVerError),
     SpawnFailed {
         source: io::Error,
     },
@@ -55,6 +65,30 @@ impl fmt::Display for GitError {
                     path.display()
                 )
             }
+            Self::UnbornHead(path) => {
+                write!(
+                    f,
+                    "repository '{}' has an unborn HEAD (no commits yet)",
+                    path.display()
+                )
+            }
+            Self::NoBumpRequired(version) => {
+                write!(f, "no bumping commits found since version {version}")
+            }
+            Self::DirtyWorkingTree(path) => {
+                write!(
+                    f,
+                    "working tree in '{}' is dirty; commit or stash changes or pass --allow-dirty",
+                    path.display()
+                )
+            }
+            Self::InvalidTagName(name) => {
+                write!(f, "invalid Git tag name '{name}'")
+            }
+            Self::TagAlreadyExists(name) => {
+                write!(f, "tag '{name}' already exists")
+            }
+            Self::SemVer(err) => write!(f, "{err}"),
             Self::SpawnFailed { source } => write!(f, "failed to execute git: {source}"),
             Self::CommandFailed {
                 args,
@@ -78,6 +112,7 @@ impl Error for GitError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::MetadataFailed { source, .. } | Self::SpawnFailed { source } => Some(source),
+            Self::SemVer(err) => Some(err),
             _ => None,
         }
     }
@@ -262,15 +297,7 @@ pub fn current_version(repo: &Path) -> Result<Version, GitError> {
     }
 }
 
-/// Reads the winning reachable SemVer tag (or `0.0.0`) and commit messages since that tag.
-pub fn release_context(repo: &Path) -> Result<ReleaseContext, GitError> {
-    if matches!(inspect_repo_head(repo)?, HeadState::Unborn) {
-        return Ok(ReleaseContext {
-            current_version: zero_version(),
-            commits: Vec::new(),
-        });
-    }
-
+fn release_context_for_valid_head(repo: &Path) -> Result<ReleaseContext, GitError> {
     let selected = discover_highest_tag(repo)?;
     let (current_version, rev_spec) = match selected {
         Some(tag) => (tag.version, format!("refs/tags/{}..HEAD", tag.tag_name)),
@@ -290,5 +317,19 @@ pub fn release_context(repo: &Path) -> Result<ReleaseContext, GitError> {
     })
 }
 
+/// Reads the winning reachable SemVer tag (or `0.0.0`) and commit messages since that tag.
+pub fn release_context(repo: &Path) -> Result<ReleaseContext, GitError> {
+    if matches!(inspect_repo_head(repo)?, HeadState::Unborn) {
+        return Ok(ReleaseContext {
+            current_version: zero_version(),
+            commits: Vec::new(),
+        });
+    }
+
+    release_context_for_valid_head(repo)
+}
+
+#[cfg(test)]
+mod tag_tests;
 #[cfg(test)]
 mod tests;
