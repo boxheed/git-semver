@@ -1,6 +1,6 @@
 # WO-007: Self-Hosting Release Automation & Multi-OS Packaging
 
-- **Status:** Approved
+- **Status:** Done
 - **Branch:** `feat/wo-007-release-automation`
 
 ## Goal
@@ -150,18 +150,18 @@ Add a self-hosting release build, verification, and multi-OS binary packaging wo
 - Preserve all existing `git-semver` CLI subcommands (`parse`, `bump`, `current`, `next`, `tag`, `changelog`, `--help`/`-h`, `--version`/`-V`) without regression.
 
 ## Acceptance Criteria
-- [ ] `tools/release.sh` exists, is executable (`0755`), passes `bash -n`, is strictly under 500 lines, and running `tools/release.sh --help` (and `-h`) exits `0` with empty `stderr` and prints usage documentation covering `--repo`, `--out-dir`, `--pre`, `--build`, `--prefix`, `--lightweight`, `--allow-dirty`, `--dry-run`, and `--targets`.
-- [ ] Running `tools/release.sh --repo <tmp-repo> --dry-run` against a clean temporary Git repository with bumping Conventional Commits exits `0`, prints the computed tag/version, target plan (host planned, unavailable cross-targets skipped), and `git-semver changelog` preview to `stdout`, and leaves **zero** new Git tags and **zero** `dist/` artifacts.
-- [ ] Running `tools/release.sh --repo <tmp-repo>` against a repository with no bump required (`bump == null`), or where the computed tag already exists, or where `<out-dir>/<tag>` already exists, fails with non-zero exit, prints a clear `error: ...` message on `stderr`, and creates **zero** tags and **zero** release artifacts.
-- [ ] Running `tools/release.sh --repo <tmp-repo>` against a repository with uncommitted changes fails with non-zero exit and creates zero tags/artifacts without `--allow-dirty`, and succeeds when `--allow-dirty` is passed.
-- [ ] When verification (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, or `cargo test`) or `cargo build --release` fails, `tools/release.sh` exits non-zero and leaves **zero** newly created Git tags and **zero** `dist/<tag>/` artifacts (rollback-safe ordering).
-- [ ] Running `tools/release.sh --repo <tmp-repo>` end-to-end against a clean temporary Cargo Git repository (including when `rustup` is absent and `rustc` sysroot fallback is used) runs verification, builds the native host release binary using per-UID `CARGO_TARGET_DIR`, stages `dist/<tag>/RELEASE_NOTES.md` (containing the pre-tag changelog entries), `dist/<tag>/git-semver-<tag>-<host-triple>.tar.gz` (containing the executable binary and `RELEASE_NOTES.md`), and `dist/<tag>/SHA256SUMS` (passing `sha256sum -c SHA256SUMS`), creates the local Git tag via `git-semver tag`, cleanly reports missing cross-OS targets as skipped, and never executes `git push` or modifies `Cargo.toml`.
-- [ ] Forwarding `--pre <id>`, `--build <meta>`, `--prefix <str>` (including empty `--prefix ""`), and `--lightweight` produces the exact tag, version, tag kind, and staged `dist/<tag>/` artifacts matching `git-semver next` / `git-semver tag`, while unsafe `--prefix` values containing `/` or `..` are rejected cleanly before creating tags or artifacts.
-- [ ] Passing `--targets <triple>` with an uninstalled target fails cleanly before verification/build/tagging (zero side effects), while packaging a Windows target (`*-windows-*`) produces a `.zip` archive when `zip` is available (containing `git-semver.exe` and `RELEASE_NOTES.md`) with a valid entry in `SHA256SUMS`.
-- [ ] `.gitignore` ignores `dist/`, `docs/RELEASE.md` documents the self-hosting flow, 8-target cross-OS matrix, checksum verification, GitHub Actions release workflow template, and `run-wo.sh` / `ship-wo.sh` / `pull-outbox.sh` operator workflow, and no protected paths (`scripts/`, `.github/`, `AGENTS.md`, etc.) are modified.
-- [ ] `Cargo.toml` keeps `[dependencies]` empty, all existing `git-semver` subcommands continue working without regression, every file under `src/`, `tests/`, and `tools/release.sh` is strictly under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
+- [x] `tools/release.sh` exists, is executable (`0755`), passes `bash -n`, is strictly under 500 lines, and running `tools/release.sh --help` (and `-h`) exits `0` with empty `stderr` and prints usage documentation covering `--repo`, `--out-dir`, `--pre`, `--build`, `--prefix`, `--lightweight`, `--allow-dirty`, `--dry-run`, and `--targets`.
+- [x] Running `tools/release.sh --repo <tmp-repo> --dry-run` against a clean temporary Git repository with bumping Conventional Commits exits `0`, prints the computed tag/version, target plan (host planned, unavailable cross-targets skipped), and `git-semver changelog` preview to `stdout`, and leaves **zero** new Git tags and **zero** `dist/` artifacts.
+- [x] Running `tools/release.sh --repo <tmp-repo>` against a repository with no bump required (`bump == null`), or where the computed tag already exists, or where `<out-dir>/<tag>` already exists, fails with non-zero exit, prints a clear `error: ...` message on `stderr`, and creates **zero** tags and **zero** release artifacts.
+- [x] Running `tools/release.sh --repo <tmp-repo>` against a repository with uncommitted changes fails with non-zero exit and creates zero tags/artifacts without `--allow-dirty`, and succeeds when `--allow-dirty` is passed.
+- [x] When verification (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, or `cargo test`) or `cargo build --release` fails, `tools/release.sh` exits non-zero and leaves **zero** newly created Git tags and **zero** `dist/<tag>/` artifacts (rollback-safe ordering).
+- [x] Running `tools/release.sh --repo <tmp-repo>` end-to-end against a clean temporary Cargo Git repository (including when `rustup` is absent and `rustc` sysroot fallback is used) runs verification, builds the native host release binary using per-UID `CARGO_TARGET_DIR`, stages `dist/<tag>/RELEASE_NOTES.md` (containing the pre-tag changelog entries), `dist/<tag>/git-semver-<tag>-<host-triple>.tar.gz` (containing the executable binary and `RELEASE_NOTES.md`), and `dist/<tag>/SHA256SUMS` (passing `sha256sum -c SHA256SUMS`), creates the local Git tag via `git-semver tag`, cleanly reports missing cross-OS targets as skipped, and never executes `git push` or modifies `Cargo.toml`.
+- [x] Forwarding `--pre <id>`, `--build <meta>`, `--prefix <str>` (including empty `--prefix ""`), and `--lightweight` produces the exact tag, version, tag kind, and staged `dist/<tag>/` artifacts matching `git-semver next` / `git-semver tag`, while unsafe `--prefix` values containing `/` or `..` are rejected cleanly before creating tags or artifacts.
+- [x] Passing `--targets <triple>` with an uninstalled target fails cleanly before verification/build/tagging (zero side effects), while packaging a Windows target (`*-windows-*`) produces a `.zip` archive when `zip` is available (containing `git-semver.exe` and `RELEASE_NOTES.md`) with a valid entry in `SHA256SUMS`.
+- [x] `.gitignore` ignores `dist/`, `docs/RELEASE.md` documents the self-hosting flow, 8-target cross-OS matrix, checksum verification, GitHub Actions release workflow template, and `run-wo.sh` / `ship-wo.sh` / `pull-outbox.sh` operator workflow, and no protected paths (`scripts/`, `.github/`, `AGENTS.md`, etc.) are modified.
+- [x] `Cargo.toml` keeps `[dependencies]` empty, all existing `git-semver` subcommands continue working without regression, every file under `src/`, `tests/`, and `tools/release.sh` is strictly under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
 
 ## Verification
-- **`./scripts/verify.sh`:** Pending
-- **`/factory-qa` Verdict:** Pending
-- **`/factory-review` Verdict:** Pending
+- **`./scripts/verify.sh`:** PASS (8s) (commit `e8c4882`)
+- **`/factory-qa` Verdict:** PASS (model: `gemini-4-hydrogen-high`)
+- **`/factory-review` Verdict:** APPROVE (model: `claude-sonnet-5-5-medium`)
