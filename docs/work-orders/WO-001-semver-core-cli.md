@@ -1,6 +1,6 @@
 # WO-001: SemVer 2.0.0 Core Library & Minimal CLI
 
-- **Status:** Approved
+- **Status:** Done
 - **Branch:** `feat/wo-001-semver-core-cli`
 
 ## Goal
@@ -52,18 +52,18 @@ Scaffold the zero-dependency Rust crate `git-semver` (Rust 2021 edition, binary 
 - Do not modify protected governance, script, or acceptance-test paths (`AGENTS.md`, `docs/work-orders/`, `docs/adrs/`, `scripts/`, `tests/acceptance/`, `.github/`, `docs/wiki/`, `.githooks/`, `.agents/`, `.devcontainer/`, `metrics/`, `.gitattributes`, `.gitmodules`).
 
 ## Acceptance Criteria
-- [ ] Running `git-semver --help` and `git-semver -h` exits `0`, prints usage text naming the `parse` and `bump` subcommands to `stdout`, and produces empty `stderr`.
-- [ ] Running `git-semver --version` and `git-semver -V` exits `0`, prints `git-semver 0.1.0` (matching `Cargo.toml` `package.version`) to `stdout`, and produces empty `stderr`.
-- [ ] Running `git-semver parse <version>` exits `0` with canonical output on `stdout` and empty `stderr` for valid SemVer 2.0.0 inputs, including core versions (`0.0.0`, `1.2.3`), optional lowercase `v` prefix stripped (`v1.2.3` -> `1.2.3`, `v1.2.3-alpha.1+build.001` -> `1.2.3-alpha.1+build.001`), alphanumeric pre-release identifiers with leading zeros (`1.0.0-01a`, `1.0.0-0-1`), numeric `0` pre-release (`1.0.0-0`), and build metadata with leading zeros (`1.0.0+001`).
-- [ ] Running `git-semver parse <invalid>` exits non-zero with empty `stdout` and a non-empty diagnostic message on `stderr` for invalid inputs, including: leading zeros in core (`01.2.3`, `1.02.3`, `1.2.03`), leading zeros in numeric pre-release (`1.0.0-01`), missing/extra core components (`1.2`, `1.2.3.4`), uppercase or repeated `v` prefix (`V1.2.3`, `vv1.2.3`), surrounding whitespace (`" 1.2.3"`), empty pre-release or build sections/identifiers (`1.0.0-`, `1.0.0+`, `1.0.0-a..b`, `1.0.0+a..b`), invalid characters (`1.0.0-alpha_1`, `1.0.0+build$1`), signed numbers (`+1.2.3`, `-1.2.3`), and `u64` overflow in core or numeric pre-release (`18446744073709551616.0.0`, `1.0.0-18446744073709551616`).
-- [ ] Running `git-semver bump <major|minor|patch> <version>` exits `0` with canonical output on `stdout` (stripped of any leading `v`, pre-release, and build metadata) and empty `stderr`:
+- [x] Running `git-semver --help` and `git-semver -h` exits `0`, prints usage text naming the `parse` and `bump` subcommands to `stdout`, and produces empty `stderr`.
+- [x] Running `git-semver --version` and `git-semver -V` exits `0`, prints `git-semver 0.1.0` (matching `Cargo.toml` `package.version`) to `stdout`, and produces empty `stderr`.
+- [x] Running `git-semver parse <version>` exits `0` with canonical output on `stdout` and empty `stderr` for valid SemVer 2.0.0 inputs, including core versions (`0.0.0`, `1.2.3`), optional lowercase `v` prefix stripped (`v1.2.3` -> `1.2.3`, `v1.2.3-alpha.1+build.001` -> `1.2.3-alpha.1+build.001`), alphanumeric pre-release identifiers with leading zeros (`1.0.0-01a`, `1.0.0-0-1`), numeric `0` pre-release (`1.0.0-0`), and build metadata with leading zeros (`1.0.0+001`).
+- [x] Running `git-semver parse <invalid>` exits non-zero with empty `stdout` and a non-empty diagnostic message on `stderr` for invalid inputs, including: leading zeros in core (`01.2.3`, `1.02.3`, `1.2.03`), leading zeros in numeric pre-release (`1.0.0-01`), missing/extra core components (`1.2`, `1.2.3.4`), uppercase or repeated `v` prefix (`V1.2.3`, `vv1.2.3`), surrounding whitespace (`" 1.2.3"`), empty pre-release or build sections/identifiers (`1.0.0-`, `1.0.0+`, `1.0.0-a..b`, `1.0.0+a..b`), invalid characters (`1.0.0-alpha_1`, `1.0.0+build$1`), signed numbers (`+1.2.3`, `-1.2.3`), and `u64` overflow in core or numeric pre-release (`18446744073709551616.0.0`, `1.0.0-18446744073709551616`).
+- [x] Running `git-semver bump <major|minor|patch> <version>` exits `0` with canonical output on `stdout` (stripped of any leading `v`, pre-release, and build metadata) and empty `stderr`:
   - Standard versions: `bump patch 1.2.3` -> `1.2.4`, `bump minor 1.2.3` -> `1.3.0`, `bump major 1.2.3` -> `2.0.0`, `bump patch v0.1.0+build.5` -> `0.1.1`.
   - Pre-release graduation vs increment: `bump patch 1.2.3-alpha.1+b1` -> `1.2.3`, `bump patch 1.2.0-rc.1` -> `1.2.0`, `bump minor 1.2.0-alpha.1` -> `1.2.0`, `bump minor 1.2.3-alpha.1` -> `1.3.0`, `bump major 2.0.0-rc.1` -> `2.0.0`, `bump major 1.2.3-alpha.1` -> `2.0.0`, `bump major 1.0.1-alpha.1` -> `2.0.0`.
-- [ ] Running `git-semver bump` with an invalid bump type (e.g., `bump premajor 1.2.3`, `bump PATCH 1.2.3`), an invalid version (e.g., `bump patch 01.2.3`), or a component that overflows `u64::MAX` (e.g., `bump major 18446744073709551615.0.0`, `bump minor 1.18446744073709551615.0`, `bump patch 1.2.18446744073709551615`) exits non-zero with empty `stdout` and a non-empty diagnostic message on `stderr`.
-- [ ] Invoking `git-semver` with no arguments, an unknown subcommand (`git-semver unknown`), missing arguments (`git-semver parse`, `git-semver bump`, `git-semver bump patch`), extra positional arguments (`git-semver parse 1.2.3 4.5.6`, `git-semver bump patch 1.2.3 extra`), or unexpected flags (`git-semver --unknown`, `git-semver parse --json 1.2.3`, `git-semver bump patch 1.2.3 --pre rc`) exits non-zero with empty `stdout` and a non-empty diagnostic message on `stderr`.
-- [ ] `Cargo.toml` defines package and binary `git-semver` on Rust edition `2021` with zero external crate dependencies (`[dependencies]` empty), `src/main.rs` and `src/semver.rs` are each under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` including comprehensive SemVer 2.0.0 parsing, precedence ordering, and bumping unit tests) exits `0`.
+- [x] Running `git-semver bump` with an invalid bump type (e.g., `bump premajor 1.2.3`, `bump PATCH 1.2.3`), an invalid version (e.g., `bump patch 01.2.3`), or a component that overflows `u64::MAX` (e.g., `bump major 18446744073709551615.0.0`, `bump minor 1.18446744073709551615.0`, `bump patch 1.2.18446744073709551615`) exits non-zero with empty `stdout` and a non-empty diagnostic message on `stderr`.
+- [x] Invoking `git-semver` with no arguments, an unknown subcommand (`git-semver unknown`), missing arguments (`git-semver parse`, `git-semver bump`, `git-semver bump patch`), extra positional arguments (`git-semver parse 1.2.3 4.5.6`, `git-semver bump patch 1.2.3 extra`), or unexpected flags (`git-semver --unknown`, `git-semver parse --json 1.2.3`, `git-semver bump patch 1.2.3 --pre rc`) exits non-zero with empty `stdout` and a non-empty diagnostic message on `stderr`.
+- [x] `Cargo.toml` defines package and binary `git-semver` on Rust edition `2021` with zero external crate dependencies (`[dependencies]` empty), `src/main.rs` and `src/semver.rs` are each under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` including comprehensive SemVer 2.0.0 parsing, precedence ordering, and bumping unit tests) exits `0`.
 
 ## Verification
-- **`./scripts/verify.sh`:** Pending
-- **`/factory-qa` Verdict:** Pending
-- **`/factory-review` Verdict:** Pending
+- **`./scripts/verify.sh`:** PASS (2s) (commit `414e08a`)
+- **`/factory-qa` Verdict:** PASS (model: `gemini-4-hydrogen-high`)
+- **`/factory-review` Verdict:** APPROVE (model: `claude-sonnet-5-5-medium`)

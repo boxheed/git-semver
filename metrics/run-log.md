@@ -1,0 +1,5 @@
+# Factory Run Log
+
+| Date | Work Order / Task | Mode | Attempts | Durations / Time to Signal | Quota Hit | Manual Edits | Outcome / Notes |
+| :--- | :--- | :---: | :---: | :--- | :---: | :---: | :--- |
+| 2026-12-14 | WO-001 | Factory | 2 | `build=202s verify=2s qa=56s review=19s total=279s` | no | no | Shipped |
