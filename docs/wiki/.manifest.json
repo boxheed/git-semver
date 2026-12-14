@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 2,
-    "total_pages": 5
+    "total_sources_ingested": 4,
+    "total_pages": 8
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -30,19 +30,50 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-002-git-tag-discovery.md": {
+      "content_hash": "sha256:089f8eaad7c1f87a0487fb8cfd6c562fbf37008df44e62764d52c3ec7ce53c6c",
+      "last_ingested": "2026-12-14T00:29:27Z",
+      "pages_produced": [
+        "concepts/git-tag-discovery.md",
+        "concepts/cli-architecture.md",
+        "concepts/semver-2-0-0-core.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-002-git-tag-discovery.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/8dd3a7f57cfe5c9b655b41e887dd5acad5749303": {
+      "content_hash": "sha256:c140fb2103b06328ded06069de3682f8c9bdaa74fd8bb168d9c1103f244a7907",
+      "last_ingested": "2026-12-14T00:29:27Z",
+      "pages_produced": [
+        "concepts/git-tag-discovery.md",
+        "concepts/cli-architecture.md",
+        "concepts/semver-2-0-0-core.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-002-git-tag-discovery.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T00:01:18Z",
-      "last_commit_synced": "44b6b6063c35a3214a08b6a60632098d682f644a",
+      "last_synced": "2026-12-14T00:29:27Z",
+      "last_commit_synced": "8dd3a7f57cfe5c9b655b41e887dd5acad5749303",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
+        "concepts/git-tag-discovery.md",
         "modules/semver.md",
         "modules/main.md",
-        "references/wo-001-semver-core-cli.md"
+        "modules/git.md",
+        "references/wo-001-semver-core-cli.md",
+        "references/wo-002-git-tag-discovery.md"
       ]
     }
   }

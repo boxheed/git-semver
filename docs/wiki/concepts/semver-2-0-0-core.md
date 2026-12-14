@@ -9,17 +9,23 @@ relationships:
     type: derived_from
   - target: "[[concepts/cli-architecture]]"
     type: related_to
+  - target: "[[concepts/git-tag-discovery]]"
+    type: related_to
   - target: "[[modules/semver]]"
+    type: related_to
+  - target: "[[modules/git]]"
     type: related_to
 sources:
   - "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md"
   - "repo:git-semver/docs/adrs/ADR-001-zero-dependency-modular-rust-cli.md"
   - "repo:git-semver/commit/44b6b6063c35a3214a08b6a60632098d682f644a"
+  - "repo:git-semver/docs/work-orders/WO-002-git-tag-discovery.md"
+  - "repo:git-semver/commit/8dd3a7f57cfe5c9b655b41e887dd5acad5749303"
 summary: >-
     Strict SemVer 2.0.0 parsing, build-metadata-ignoring precedence ordering, and checked u64 graduate-or-increment bumping rules for git-semver.
 provenance:
-  extracted: 0.88
-  inferred: 0.12
+  extracted: 0.89
+  inferred: 0.11
   ambiguous: 0.0
 base_confidence: 0.54
 lifecycle: draft
@@ -27,7 +33,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-13
 created: 2026-12-14T00:01:18Z
-updated: 2026-12-14T00:01:18Z
+updated: 2026-12-14T00:29:27Z
 ---
 
 # SemVer 2.0.0 Core Model
@@ -37,7 +43,7 @@ updated: 2026-12-14T00:01:18Z
 ## Key Ideas
 
 ### Strict Syntax, Prefix Handling, and Canonical Formatting
-- **Optional lowercase `v` prefix:** Parsing accepts at most one leading lowercase `v` (e.g., `v1.2.3` -> `1.2.3`) for seamless compatibility with Git tags planned in WO-002, while rejecting uppercase `V`, repeated `v` (`vv1.2.3`), and leading or trailing whitespace.
+- **Optional lowercase `v` prefix:** Parsing accepts at most one leading lowercase `v` (e.g., `v1.2.3` -> `1.2.3`)—now used directly for Git tag filtering in [[concepts/git-tag-discovery]] ([[modules/git]])—while rejecting uppercase `V`, repeated `v` (`vv1.2.3`), and leading or trailing whitespace.
 - **Canonical formatting omits `v`:** `Display` always renders `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]` without any leading `v`.
 - **Core tuple bounds (`u64`):** `MAJOR`, `MINOR`, and `PATCH` must be non-empty ASCII digit sequences with no leading zeros on multi-digit numbers (`0.0.0` valid; `01.2.3`, `1.02.3`, `1.2.03` invalid) and must fit in `u64`.
 - **Delimiter precedence (`+` before `-`):** Build metadata (`+...`) is split before pre-release (`-...`) so hyphens inside build metadata (such as `1.0.0+build-1`) are preserved in build metadata rather than misparsed as pre-release identifiers.
@@ -49,7 +55,7 @@ updated: 2026-12-14T00:01:18Z
 ### Precedence, Trait Consistency, and Exact Equality
 - **`Eq`, `Hash`, and `Ord` ignore build metadata:** Both `PartialEq`/`Eq`, `Hash`, and `Ord`/`PartialOrd` follow SemVer 2.0.0 precedence by ignoring build metadata so Rust's `Eq`/`Ord`/`Hash` consistency invariants hold for sorting, deduplication, and collections (`BTreeMap`, `BTreeSet`, `HashMap`).
 - **Pre-release ordering:** For identical core tuples, a normal release has higher precedence than a pre-release; pre-release lists compare left-to-right with numeric < alphanumeric, numeric compared numerically, alphanumeric compared lexically in ASCII order, and a longer list > a shorter prefix.
-- **Explicit build comparison:** `Version::eq_exact` compares build metadata alongside precedence fields for callers that need byte-for-byte identity checks.
+- **Explicit build comparison & tag tie-breaking:** `Version::eq_exact` compares build metadata alongside precedence fields for callers that need byte-for-byte identity checks. When [[modules/git]] selects among reachable tags of equal SemVer precedence (e.g., `1.2.0+a` vs. `1.2.0+b`), it breaks ties outside `Version::Ord` by comparing canonical `Version::Display` strings lexicographically.
 
 ### Graduate-or-Increment Bumping
 - Bumping (`major`, `minor`, `patch`) always clears pre-release and build metadata on the resulting version.
@@ -68,10 +74,15 @@ updated: 2026-12-14T00:01:18Z
 
 ## Related
 - [[modules/semver]] — concrete Rust implementation of this model
-- [[concepts/cli-architecture]] — how `parse` and `bump` expose this model on the CLI
+- [[modules/git]] — consumes `Version::parse`, `Ord`, and `Display` for tag discovery
+- [[concepts/git-tag-discovery]] — Git tag selection and build-metadata tie-breaking built on this model
+- [[concepts/cli-architecture]] — how `current`, `parse`, and `bump` expose this model on the CLI
 - [[references/wo-001-semver-core-cli]] — work order specification and verification summary
+- [[references/wo-002-git-tag-discovery]] — work order wiring SemVer filtering to Git tags
 
 ## Sources
 - `docs/work-orders/WO-001-semver-core-cli.md`
+- `docs/work-orders/WO-002-git-tag-discovery.md`
 - `docs/adrs/ADR-001-zero-dependency-modular-rust-cli.md`
 - `src/semver.rs` (commit `44b6b6063c35a3214a08b6a60632098d682f644a`)
+- `src/git.rs` (commit `8dd3a7f57cfe5c9b655b41e887dd5acad5749303`)
