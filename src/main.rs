@@ -1,3 +1,4 @@
+mod commits;
 mod git;
 mod semver;
 
@@ -11,6 +12,7 @@ Usage: git-semver <COMMAND>
 
 Commands:
   current [--repo <path>]            Print highest reachable SemVer 2.0.0 tag (or 0.0.0)
+  next [--repo <path>]               Compute next SemVer 2.0.0 version from commits
   parse <version>                    Validate and print canonical SemVer 2.0.0 version
   bump <major|minor|patch> <version> Compute next bumped SemVer 2.0.0 version
 
@@ -34,14 +36,14 @@ fn find_unexpected_flag(args: &[String]) -> Option<&str> {
         .map(String::as_str)
 }
 
-fn parse_current_repo(args: &[String]) -> Result<&Path, String> {
+fn parse_repo_arg<'a>(cmd: &str, args: &'a [String]) -> Result<&'a Path, String> {
     let mut repo: Option<&str> = None;
     let mut iter = args.iter();
 
     while let Some(arg) = iter.next() {
         if arg == "--repo" {
             if repo.is_some() {
-                return Err(String::from("duplicate '--repo' flag for 'current'"));
+                return Err(format!("duplicate '--repo' flag for '{cmd}'"));
             }
             let Some(value) = iter.next() else {
                 return Err(String::from("missing value for '--repo'"));
@@ -52,7 +54,7 @@ fn parse_current_repo(args: &[String]) -> Result<&Path, String> {
             repo = Some(value.as_str());
         } else if let Some(value) = arg.strip_prefix("--repo=") {
             if repo.is_some() {
-                return Err(String::from("duplicate '--repo' flag for 'current'"));
+                return Err(format!("duplicate '--repo' flag for '{cmd}'"));
             }
             if value.is_empty() {
                 return Err(String::from("value for '--repo' must not be empty"));
@@ -61,7 +63,7 @@ fn parse_current_repo(args: &[String]) -> Result<&Path, String> {
         } else if arg.starts_with('-') {
             return Err(format!("unexpected flag '{arg}'"));
         } else {
-            return Err(format!("unexpected argument '{arg}' for 'current'"));
+            return Err(format!("unexpected argument '{arg}' for '{cmd}'"));
         }
     }
 
@@ -78,9 +80,18 @@ fn run(args: &[String]) -> Result<String, String> {
             Ok(format!("git-semver {}", env!("CARGO_PKG_VERSION")))
         }
         [cmd, rest @ ..] if cmd == "current" => {
-            let repo = parse_current_repo(rest)?;
+            let repo = parse_repo_arg("current", rest)?;
             let version = git::current_version(repo).map_err(|e| e.to_string())?;
             Ok(version.to_string())
+        }
+        [cmd, rest @ ..] if cmd == "next" => {
+            let repo = parse_repo_arg("next", rest)?;
+            let ctx = git::release_context(repo).map_err(|e| e.to_string())?;
+            let next = match commits::highest_bump(&ctx.commits) {
+                Some(kind) => ctx.current_version.bump(kind).map_err(|e| e.to_string())?,
+                None => ctx.current_version,
+            };
+            Ok(next.to_string())
         }
         [cmd, version] if cmd == "parse" => {
             if version.starts_with("--") {
