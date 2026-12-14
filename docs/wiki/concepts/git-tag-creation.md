@@ -1,0 +1,82 @@
+---
+title: >-
+    Safe Local Git Tag Creation
+category: concepts
+tags: [git, tagging, semver, safety, cli]
+aliases: [Git Tag Creation, tag subcommand]
+relationships:
+  - target: "[[references/wo-005-tag-command]]"
+    type: derived_from
+  - target: "[[concepts/git-tag-discovery]]"
+    type: uses
+  - target: "[[concepts/conventional-commits]]"
+    type: uses
+  - target: "[[concepts/semver-2-0-0-core]]"
+    type: uses
+  - target: "[[concepts/cli-architecture]]"
+    type: related_to
+  - target: "[[modules/git]]"
+    type: related_to
+  - target: "[[modules/main]]"
+    type: related_to
+sources:
+  - "repo:git-semver/docs/work-orders/WO-005-tag-command.md"
+  - "repo:git-semver/commit/723437ddbb83ad8f181d2b18e9cc0a82b2d839a7"
+summary: >-
+    Pre-flight safety guardrails, working-tree cleanliness checks, ref-format validation, --dry-run parity, and deterministic unsigned local tag creation for git-semver tag.
+provenance:
+  extracted: 0.94
+  inferred: 0.06
+  ambiguous: 0.0
+base_confidence: 0.54
+lifecycle: draft
+lifecycle_changed: 2026-12-14
+tier: supporting
+valid_from: 2026-12-14
+created: 2026-12-14T20:42:53Z
+updated: 2026-12-14T20:42:53Z
+---
+
+# Safe Local Git Tag Creation
+
+`git-semver tag` creates local annotated or lightweight Git tags for the next computed SemVer 2.0.0 release only after passing five pre-flight safety guardrails, combining [[concepts/git-tag-discovery]], [[concepts/conventional-commits]], and [[concepts/semver-2-0-0-core]] in [[modules/git]] (`src/git/tag.rs`) for [[references/wo-005-tag-command]].
+
+## Key Ideas
+
+### Five Pre-Flight Safety Guardrails
+Every `create_tag` invocation (including `--dry-run`) enforces five checks before any `git tag` mutation:
+1. **Valid repository & resolved `HEAD`:** Rejects missing paths, non-directories, non-Git directories, invalid/corrupt `HEAD`, and unborn `HEAD` (`GitError::UnbornHead`) while supporting detached `HEAD`, bare repositories, and `--repo <repo>/.git`.
+2. **Required Conventional Commit bump:** Reuses `release_context_for_valid_head` and `commits::highest_bump(&ctx.commits)`; if no bump is triggered (`None` — zero commits since the winning tag or only non-bumping/non-conventional commits), fails with `GitError::NoBumpRequired` instead of re-tagging the current version.
+3. **Working-tree cleanliness protection:** Runs `git rev-parse --is-inside-work-tree`; when `true` and `--allow-dirty` is unset, runs `git status --porcelain --untracked-files=normal` (preventing `status.showUntrackedFiles=no` from hiding untracked non-ignored files) and rejects any non-empty status with `GitError::DirtyWorkingTree`. Bare repositories and `--repo <repo>/.git` (`false`) skip this check automatically without requiring `--allow-dirty`, and `.gitignore`d files do not trigger dirty status.
+4. **Tag name construction & validation:** Computes `target_version = ctx.current_version.bump_with_options(kind, &options.bump)` (propagating checked `u64` overflow as `GitError::SemVer`), formats `<prefix><canonical-version>` (default prefix `"v"`, or bare `<version>` for `--prefix ""` / `--prefix=""`), rejects empty strings, leading `'-'`, or NUL bytes, and validates `refs/tags/<tag>` with `git check-ref-format` (`GitError::InvalidTagName`).
+5. **Non-overwrite guard:** Checks `git show-ref --verify --quiet -- refs/tags/<tag>`; exit `0` fails with `GitError::TagAlreadyExists` (catching both reachable and unreachable tags), exit `1` confirms availability, and other statuses fail as `CommandFailed`.
+
+### Deterministic Tag Execution & `--dry-run` Parity
+- **Dry-run mode (`--dry-run`):** Runs all CLI validations and all five pre-flight checks, returns `<tag>` on `stdout` (`exit 0`), performs zero repository mutations, and does not require Git committer identity (`user.name` / `user.email`).
+- **Annotated (default):** Executes `git tag -a --no-sign -m "Release <tag>" -- <tag> HEAD`, producing a tag object (`git cat-file -t` = `tag`) targeting `HEAD`.
+- **Lightweight (`--lightweight`):** Executes `git tag --no-sign -- <tag> HEAD`, producing a lightweight ref (`git cat-file -t` = `commit`).
+- **Config resilience & flag-injection defense:** Passing `--no-sign` ensures deterministic unsigned tags even when host/repo Git config sets `tag.gpgsign=true` or `tag.forceSignAnnotated=true`, while `--` guards positional tag names against flag interpretation. Subprocess calls inherit `run_git`'s removal of `GIT_DIR`, `GIT_WORK_TREE`, and `GIT_INDEX_FILE` while preserving committer/author env vars (`GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL`).
+
+### Design Trade-offs
+- Enforcing `git check-ref-format` and leading-`-` rejection in Rust before checking `--dry-run` guarantees `--dry-run` cannot preview a tag name that real `git tag` would reject. ^[inferred]
+- Isolating `create_tag` in `src/git/tag.rs` rather than adding write logic directly to `src/git/mod.rs` keeps read-only discovery (`current`, `next`) separated from tag mutation and keeps every source file well under `500` lines. ^[inferred]
+
+## Open Questions
+- Whether future remote/release workflows (`push` or signed tags) will remain out of scope or introduce opt-in signing flags beyond `WO-006`. ^[inferred]
+
+## Related
+- [[modules/git]] — `src/git/tag.rs` and `src/git/mod.rs` implementation
+- [[modules/main]] — `git-semver tag` CLI flag parsing (`TagArgs`, `FlagSpec`) and dispatch
+- [[concepts/git-tag-discovery]] — read-only repo inspection and reachable tag selection reused here
+- [[concepts/conventional-commits]] — `highest_bump` logic governing whether a bump exists
+- [[concepts/semver-2-0-0-core]] — `Version::bump_with_options` version computation
+- [[concepts/cli-architecture]] — `--prefix`, boolean flag rules, and `stdout`/`stderr` error contract
+- [[references/wo-005-tag-command]] — Work Order `WO-005` specification and verification summary
+
+## Sources
+- `docs/work-orders/WO-005-tag-command.md`
+- `src/git/tag.rs` (commit `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`)
+- `src/git/mod.rs` (commit `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`)
+- `src/git/tag_tests.rs`
+- `tests/tag_cli.rs`
+- `tests/acceptance/wo_005_tag_command.sh`

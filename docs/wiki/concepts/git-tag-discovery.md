@@ -9,11 +9,15 @@ relationships:
     type: derived_from
   - target: "[[references/wo-003-conventional-commits]]"
     type: derived_from
+  - target: "[[references/wo-005-tag-command]]"
+    type: related_to
   - target: "[[concepts/semver-2-0-0-core]]"
     type: uses
   - target: "[[concepts/cli-architecture]]"
     type: related_to
   - target: "[[concepts/conventional-commits]]"
+    type: related_to
+  - target: "[[concepts/git-tag-creation]]"
     type: related_to
   - target: "[[modules/git]]"
     type: related_to
@@ -22,6 +26,8 @@ sources:
   - "repo:git-semver/commit/8dd3a7f57cfe5c9b655b41e887dd5acad5749303"
   - "repo:git-semver/docs/work-orders/WO-003-conventional-commits.md"
   - "repo:git-semver/commit/1e00af546cbebdc35266cfe034927e0b2667e5d0"
+  - "repo:git-semver/docs/work-orders/WO-005-tag-command.md"
+  - "repo:git-semver/commit/723437ddbb83ad8f181d2b18e9cc0a82b2d839a7"
 summary: >-
     Read-only Git tag discovery and commit-range model resolving the winning reachable SemVer tag, deterministic tie-breakers, and refs/tags/<tag>..HEAD history.
 provenance:
@@ -34,7 +40,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T00:29:27Z
-updated: 2026-12-14T17:39:00Z
+updated: 2026-12-14T20:42:53Z
 ---
 
 # Read-Only Git Tag Discovery
@@ -64,25 +70,29 @@ updated: 2026-12-14T17:39:00Z
 ### Commit-Range Retrieval (`release_context`)
 - Because `WO-003` tracks the winning `SelectedTag` (`version`, `canonical`, `tag_name`), `release_context` inspects `refs/tags/<tag_name>..HEAD` when a winning tag exists (or `HEAD` when untagged) using `git log -z --format=%B <rev_spec> --`.
 - Qualifying the lower bound as `refs/tags/<tag_name>..HEAD` avoids ambiguity if a Git branch shares the winning tag's name, while default `git log` traversal captures merged side-branch commits since the tag.
+- In `WO-005`, `release_context` was refactored to extract `release_context_for_valid_head(repo)` so `create_tag` in `src/git/tag.rs` ([[concepts/git-tag-creation]]) reuses the exact same reachable-tag discovery and commit-range traversal after rejecting unborn `HEAD` (`GitError::UnbornHead`).
 
 ### Design Trade-offs
 - Breaking build-metadata and raw tag-name ties in Rust via canonical `Display` strings and `tag_name` avoids altering `Version::Ord` (which must ignore build metadata per SemVer 2.0.0) while keeping both `current` and `<tag>..HEAD` commit selection independent of Git configuration. ^[inferred]
 
 ## Open Questions
-- Whether `WO-005` (`tag` creation) will keep write commands in a separate submodule or alongside `src/git/mod.rs`.
+- None currently open after `WO-005` placed tag write/safety logic in the sibling submodule `src/git/tag.rs` (`123` lines), leaving read-only discovery in `src/git/mod.rs` (`335` lines). ^[inferred]
 
 ## Related
 - [[modules/git]] — Rust implementation of read-only tag discovery, `release_context`, and `GitError`
+- [[concepts/git-tag-creation]] — downstream local tag creation reusing `inspect_repo_head` and `release_context_for_valid_head`
 - [[concepts/conventional-commits]] — consumes `release_context` commits to compute `next`
 - [[concepts/semver-2-0-0-core]] — `Version::parse`, `Version::Ord`, and canonical `Version::Display` used for tag selection
-- [[concepts/cli-architecture]] — `current` and `next` CLI contract and validation
+- [[concepts/cli-architecture]] — `current`, `next`, and `tag` CLI contract and validation
 - [[references/wo-002-git-tag-discovery]] — Work Order `WO-002` specification and verification summary
 - [[references/wo-003-conventional-commits]] — Work Order `WO-003` extending tag tie-breaking and commit-range reading
+- [[references/wo-005-tag-command]] — Work Order `WO-005` refactoring `release_context_for_valid_head` for `tag`
 
 ## Sources
 - `docs/work-orders/WO-002-git-tag-discovery.md`
 - `docs/work-orders/WO-003-conventional-commits.md`
-- `src/git/mod.rs` (commit `1e00af546cbebdc35266cfe034927e0b2667e5d0`)
+- `docs/work-orders/WO-005-tag-command.md`
+- `src/git/mod.rs` (commit `723437ddbb83ad8f181d2b18e9cc0a82b2d839a7`)
 - `src/git/tests.rs`
 - `tests/cli.rs`
 - `tests/acceptance/wo_002_git_tag_discovery.sh`

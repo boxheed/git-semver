@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 8,
-    "total_pages": 12
+    "total_sources_ingested": 10,
+    "total_pages": 14
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -118,18 +118,49 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-005-tag-command.md": {
+      "content_hash": "sha256:a0aba37aa3a2c778ac5a4178db01321b6a4ec037555506ff14231c3a9d97ed64",
+      "last_ingested": "2026-12-14T20:42:53Z",
+      "pages_produced": [
+        "concepts/git-tag-creation.md",
+        "concepts/cli-architecture.md",
+        "concepts/git-tag-discovery.md",
+        "concepts/conventional-commits.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-005-tag-command.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/723437ddbb83ad8f181d2b18e9cc0a82b2d839a7": {
+      "content_hash": "sha256:fd3f8a1b07a7a788593c0c94e01a27a8b30496eee487aee39de9e5a784407010",
+      "last_ingested": "2026-12-14T20:42:53Z",
+      "pages_produced": [
+        "concepts/git-tag-creation.md",
+        "concepts/cli-architecture.md",
+        "concepts/git-tag-discovery.md",
+        "concepts/conventional-commits.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-005-tag-command.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T19:53:00Z",
-      "last_commit_synced": "59c994967c357f58fdd13f6ea9ff54cf9acb4239",
+      "last_synced": "2026-12-14T20:42:53Z",
+      "last_commit_synced": "723437ddbb83ad8f181d2b18e9cc0a82b2d839a7",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
         "concepts/git-tag-discovery.md",
         "concepts/conventional-commits.md",
+        "concepts/git-tag-creation.md",
         "modules/semver.md",
         "modules/main.md",
         "modules/git.md",
@@ -137,7 +168,8 @@
         "references/wo-001-semver-core-cli.md",
         "references/wo-002-git-tag-discovery.md",
         "references/wo-003-conventional-commits.md",
-        "references/wo-004-prerelease-and-build.md"
+        "references/wo-004-prerelease-and-build.md",
+        "references/wo-005-tag-command.md"
       ]
     }
   }
