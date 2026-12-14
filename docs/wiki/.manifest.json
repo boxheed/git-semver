@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 6,
-    "total_pages": 11
+    "total_sources_ingested": 8,
+    "total_pages": 12
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -90,13 +90,41 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-004-prerelease-and-build.md": {
+      "content_hash": "sha256:f3b9f00b3a307a5b39ddd87b90f967bbb874f713fca536087d6f0543286a6ece",
+      "last_ingested": "2026-12-14T19:53:00Z",
+      "pages_produced": [
+        "concepts/semver-2-0-0-core.md",
+        "concepts/cli-architecture.md",
+        "concepts/conventional-commits.md",
+        "modules/semver.md",
+        "modules/main.md",
+        "references/wo-004-prerelease-and-build.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/59c994967c357f58fdd13f6ea9ff54cf9acb4239": {
+      "content_hash": "sha256:c189371328f59166c9fa9d9edc0c8b4600b06601d137ac643410f42c0cd1a7e5",
+      "last_ingested": "2026-12-14T19:53:00Z",
+      "pages_produced": [
+        "concepts/semver-2-0-0-core.md",
+        "concepts/cli-architecture.md",
+        "concepts/conventional-commits.md",
+        "modules/semver.md",
+        "modules/main.md",
+        "references/wo-004-prerelease-and-build.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T17:39:00Z",
-      "last_commit_synced": "1e00af546cbebdc35266cfe034927e0b2667e5d0",
+      "last_synced": "2026-12-14T19:53:00Z",
+      "last_commit_synced": "59c994967c357f58fdd13f6ea9ff54cf9acb4239",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
@@ -108,7 +136,8 @@
         "modules/commits.md",
         "references/wo-001-semver-core-cli.md",
         "references/wo-002-git-tag-discovery.md",
-        "references/wo-003-conventional-commits.md"
+        "references/wo-003-conventional-commits.md",
+        "references/wo-004-prerelease-and-build.md"
       ]
     }
   }
