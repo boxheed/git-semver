@@ -1,6 +1,6 @@
 # WO-002: Read-Only Git Tag Discovery & `current` CLI Subcommand
 
-- **Status:** Approved
+- **Status:** Done
 - **Branch:** `feat/wo-002-git-tag-discovery`
 
 ## Goal
@@ -71,9 +71,9 @@ Add read-only Git tag discovery to `git-semver` (building on WO-001 and ADR-001)
 - Do not modify protected governance, script, or acceptance-test paths (`AGENTS.md`, `docs/work-orders/`, `docs/adrs/`, `scripts/`, `tests/acceptance/`, `.github/`, `docs/wiki/`, `.githooks/`, `.agents/`, `.devcontainer/`, `metrics/`, `.gitattributes`, `.gitmodules`).
 
 ## Acceptance Criteria
-- [ ] Running `git-semver --help` and `git-semver -h` exits `0` with empty `stderr` and prints usage text to `stdout` documenting `current`, `--repo`, `parse`, and `bump`.
-- [ ] Running `git-semver current` inside a valid Git repository (without `--repo`) defaults to the current working directory (`.`), prints the highest reachable canonical SemVer version (without leading `v`) to `stdout`, produces empty `stderr`, and exits `0`.
-- [ ] Running `git-semver current --repo <path>` and `git-semver current --repo=<path>` against an isolated Git repository prints the highest reachable canonical SemVer version to `stdout` with empty `stderr` and exits `0` across:
+- [x] Running `git-semver --help` and `git-semver -h` exits `0` with empty `stderr` and prints usage text to `stdout` documenting `current`, `--repo`, `parse`, and `bump`.
+- [x] Running `git-semver current` inside a valid Git repository (without `--repo`) defaults to the current working directory (`.`), prints the highest reachable canonical SemVer version (without leading `v`) to `stdout`, produces empty `stderr`, and exits `0`.
+- [x] Running `git-semver current --repo <path>` and `git-semver current --repo=<path>` against an isolated Git repository prints the highest reachable canonical SemVer version to `stdout` with empty `stderr` and exits `0` across:
   - Newly initialized repository with zero commits (unborn `HEAD`) -> `0.0.0`.
   - Repository with commits and no tags, or only non-SemVer tags (`release-2026`, `v1.0`, `latest`, `V1.2.3`) -> `0.0.0`.
   - Lightweight tags, annotated tags, and mixed `v`-prefixed and bare tags (e.g., `v1.0.0`, `1.2.0`, annotated `v1.3.0`) -> highest canonical version (`1.3.0`) with non-SemVer tags silently ignored.
@@ -83,7 +83,7 @@ Add read-only Git tag discovery to `git-semver` (building on WO-001 and ADR-001)
   - Detached `HEAD` at an older commit -> returns only the highest tag reachable from that detached commit, ignoring tags on newer commits.
   - `--repo` pointing to a nested subdirectory inside a Git repository -> resolves the enclosing repository and prints the highest reachable version.
   - `--repo` pointing to a bare Git repository (`git init --bare`) -> returns `0.0.0` when empty/unborn and returns the highest reachable SemVer tag when populated.
-- [ ] Running `git-semver current` fails with non-zero exit code, empty `stdout`, and a clear non-empty diagnostic message on `stderr` for:
+- [x] Running `git-semver current` fails with non-zero exit code, empty `stdout`, and a clear non-empty diagnostic message on `stderr` for:
   - Non-existent `--repo` path.
   - `--repo` pointing to a regular file rather than a directory.
   - `--repo` pointing to a non-Git directory (or running `git-semver current` with CWD in a non-Git directory).
@@ -91,10 +91,10 @@ Add read-only Git tag discovery to `git-semver` (building on WO-001 and ADR-001)
   - Duplicate `--repo` flags (`git-semver current --repo /a --repo /b`, `git-semver current --repo=/a --repo=/b`).
   - Extra positional arguments (`git-semver current extra`, `git-semver current --repo . extra`).
   - Unknown or unsupported flags (`git-semver current --unknown`, `git-semver current --json`, `git-semver current --all-tags`, `git-semver current --help`, `git-semver current -h`).
-- [ ] Existing WO-001 commands (`parse`, `bump`, `--version` / `-V`, `--help` / `-h`) continue to behave without regression.
-- [ ] `Cargo.toml` keeps `[dependencies]` empty, `src/main.rs` and `src/git.rs` are each under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
+- [x] Existing WO-001 commands (`parse`, `bump`, `--version` / `-V`, `--help` / `-h`) continue to behave without regression.
+- [x] `Cargo.toml` keeps `[dependencies]` empty, `src/main.rs` and `src/git.rs` are each under 500 lines, and `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`.
 
 ## Verification
-- **`./scripts/verify.sh`:** Pending
-- **`/factory-qa` Verdict:** Pending
-- **`/factory-review` Verdict:** Pending
+- **`./scripts/verify.sh`:** PASS (3s) (commit `4e0c41e`)
+- **`/factory-qa` Verdict:** PASS (model: `gemini-4-hydrogen-high`)
+- **`/factory-review` Verdict:** APPROVE (model: `claude-sonnet-5-5-medium`)
