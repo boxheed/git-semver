@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 4,
-    "total_pages": 8
+    "total_sources_ingested": 6,
+    "total_pages": 11
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -58,22 +58,57 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-003-conventional-commits.md": {
+      "content_hash": "sha256:52e75b49764b1bb1dd71fc5252ba73e68c8be9d51c64836c8556dc20e8819b72",
+      "last_ingested": "2026-12-14T17:39:00Z",
+      "pages_produced": [
+        "concepts/conventional-commits.md",
+        "concepts/git-tag-discovery.md",
+        "concepts/cli-architecture.md",
+        "concepts/semver-2-0-0-core.md",
+        "modules/commits.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-003-conventional-commits.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/1e00af546cbebdc35266cfe034927e0b2667e5d0": {
+      "content_hash": "sha256:410eb5fb261d2c35bda6f800dc12d034c142e8ded3125eb52751e783be94a3af",
+      "last_ingested": "2026-12-14T17:39:00Z",
+      "pages_produced": [
+        "concepts/conventional-commits.md",
+        "concepts/git-tag-discovery.md",
+        "concepts/cli-architecture.md",
+        "concepts/semver-2-0-0-core.md",
+        "modules/commits.md",
+        "modules/git.md",
+        "modules/main.md",
+        "references/wo-003-conventional-commits.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T00:29:27Z",
-      "last_commit_synced": "8dd3a7f57cfe5c9b655b41e887dd5acad5749303",
+      "last_synced": "2026-12-14T17:39:00Z",
+      "last_commit_synced": "1e00af546cbebdc35266cfe034927e0b2667e5d0",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
         "concepts/git-tag-discovery.md",
+        "concepts/conventional-commits.md",
         "modules/semver.md",
         "modules/main.md",
         "modules/git.md",
+        "modules/commits.md",
         "references/wo-001-semver-core-cli.md",
-        "references/wo-002-git-tag-discovery.md"
+        "references/wo-002-git-tag-discovery.md",
+        "references/wo-003-conventional-commits.md"
       ]
     }
   }

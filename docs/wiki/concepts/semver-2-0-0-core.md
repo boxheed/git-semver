@@ -11,9 +11,13 @@ relationships:
     type: related_to
   - target: "[[concepts/git-tag-discovery]]"
     type: related_to
+  - target: "[[concepts/conventional-commits]]"
+    type: related_to
   - target: "[[modules/semver]]"
     type: related_to
   - target: "[[modules/git]]"
+    type: related_to
+  - target: "[[modules/commits]]"
     type: related_to
 sources:
   - "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md"
@@ -21,6 +25,8 @@ sources:
   - "repo:git-semver/commit/44b6b6063c35a3214a08b6a60632098d682f644a"
   - "repo:git-semver/docs/work-orders/WO-002-git-tag-discovery.md"
   - "repo:git-semver/commit/8dd3a7f57cfe5c9b655b41e887dd5acad5749303"
+  - "repo:git-semver/docs/work-orders/WO-003-conventional-commits.md"
+  - "repo:git-semver/commit/1e00af546cbebdc35266cfe034927e0b2667e5d0"
 summary: >-
     Strict SemVer 2.0.0 parsing, build-metadata-ignoring precedence ordering, and checked u64 graduate-or-increment bumping rules for git-semver.
 provenance:
@@ -33,7 +39,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-13
 created: 2026-12-14T00:01:18Z
-updated: 2026-12-14T00:29:27Z
+updated: 2026-12-14T17:39:00Z
 ---
 
 # SemVer 2.0.0 Core Model
@@ -58,7 +64,7 @@ updated: 2026-12-14T00:29:27Z
 - **Explicit build comparison & tag tie-breaking:** `Version::eq_exact` compares build metadata alongside precedence fields for callers that need byte-for-byte identity checks. When [[modules/git]] selects among reachable tags of equal SemVer precedence (e.g., `1.2.0+a` vs. `1.2.0+b`), it breaks ties outside `Version::Ord` by comparing canonical `Version::Display` strings lexicographically.
 
 ### Graduate-or-Increment Bumping
-- Bumping (`major`, `minor`, `patch`) always clears pre-release and build metadata on the resulting version.
+- Bumping (`major`, `minor`, `patch`) always clears pre-release and build metadata on the resulting version—used both by `git-semver bump` and by `git-semver next` ([[concepts/conventional-commits]]) whenever [[modules/commits]] produces `Some(BumpKind)` (whereas `None` leaves pre-release/build metadata on the baseline tag intact).
 - **Standard releases:** `major` -> `(M+1).0.0`, `minor` -> `M.(m+1).0`, `patch` -> `M.m.(p+1)`.
 - **Pre-release graduation vs. increment:** Matching `node-semver` release-automation conventions, a bump graduates to the target release when lower components are already zero, and otherwise increments:
   - `patch`: `X.Y.Z-pre` -> `X.Y.Z`
@@ -75,14 +81,19 @@ updated: 2026-12-14T00:29:27Z
 ## Related
 - [[modules/semver]] — concrete Rust implementation of this model
 - [[modules/git]] — consumes `Version::parse`, `Ord`, and `Display` for tag discovery
+- [[modules/commits]] — produces `BumpKind` from Conventional Commits messages
 - [[concepts/git-tag-discovery]] — Git tag selection and build-metadata tie-breaking built on this model
-- [[concepts/cli-architecture]] — how `current`, `parse`, and `bump` expose this model on the CLI
+- [[concepts/conventional-commits]] — maps commit history to `BumpKind` and `Version::bump`
+- [[concepts/cli-architecture]] — how `current`, `next`, `parse`, and `bump` expose this model on the CLI
 - [[references/wo-001-semver-core-cli]] — work order specification and verification summary
 - [[references/wo-002-git-tag-discovery]] — work order wiring SemVer filtering to Git tags
+- [[references/wo-003-conventional-commits]] — work order wiring `BumpKind` and `Version::bump` to `next`
 
 ## Sources
 - `docs/work-orders/WO-001-semver-core-cli.md`
 - `docs/work-orders/WO-002-git-tag-discovery.md`
+- `docs/work-orders/WO-003-conventional-commits.md`
 - `docs/adrs/ADR-001-zero-dependency-modular-rust-cli.md`
 - `src/semver.rs` (commit `44b6b6063c35a3214a08b6a60632098d682f644a`)
-- `src/git.rs` (commit `8dd3a7f57cfe5c9b655b41e887dd5acad5749303`)
+- `src/git/mod.rs` (commit `1e00af546cbebdc35266cfe034927e0b2667e5d0`)
+- `src/commits.rs` (commit `1e00af546cbebdc35266cfe034927e0b2667e5d0`)
