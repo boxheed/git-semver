@@ -389,7 +389,7 @@ run_in_dir "bump -h rejected" "$NON_GIT_DIR" nonzero "" empty bump -h
 run_in_dir "bump --repo rejected" "$NON_GIT_DIR" nonzero "" empty bump --repo "$REPO_TAGGED_FIX" patch 1.2.3
 run_in_dir "next --help rejected" "$REPO_TAGGED_FIX" nonzero "" empty next --help
 run_in_dir "next -h rejected" "$REPO_TAGGED_FIX" nonzero "" empty next -h
-run_in_dir "next --json rejected" "$REPO_TAGGED_FIX" nonzero "" empty next --json
+run_in_dir "next --xml rejected" "$REPO_TAGGED_FIX" nonzero "" empty next --xml
 run_in_dir "current --pre rejected" "$REPO_TAGGED_FIX" nonzero "" empty current --pre rc
 run_in_dir "current --build rejected" "$REPO_TAGGED_FIX" nonzero "" empty current --build 001
 run_in_dir "parse --pre rejected" "$NON_GIT_DIR" nonzero "" empty parse --pre rc 1.2.3

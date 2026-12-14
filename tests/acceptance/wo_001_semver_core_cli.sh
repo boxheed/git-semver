@@ -229,7 +229,7 @@ run_case "parse extra arg" nonzero "" empty parse "1.2.3" "4.5.6"
 run_case "bump extra arg" nonzero "" empty bump patch "1.2.3" extra
 run_case "unexpected flag --unknown" nonzero "" empty --unknown
 run_case "unexpected flag -v lowercase" nonzero "" empty -v
-run_case "parse unexpected flag --json" nonzero "" empty parse --json "1.2.3"
+run_case "parse unexpected flag --xml" nonzero "" empty parse --xml "1.2.3"
 run_case "bump unexpected flag --format=json" nonzero "" empty bump patch "1.2.3" --format=json
 run_case "help with extra arg" nonzero "" empty --help extra
 run_case "version with extra arg" nonzero "" empty --version extra

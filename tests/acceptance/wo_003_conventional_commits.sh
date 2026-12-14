@@ -417,7 +417,7 @@ run_in_dir "extra positional arg before --repo" "$NON_GIT_DIR" nonzero "" empty 
 
 run_in_dir "unknown flag --unknown" "$REPO_TAGGED" nonzero "" empty next --unknown
 run_in_dir "unsupported flag --format=json" "$REPO_TAGGED" nonzero "" empty next --format=json
-run_in_dir "unsupported flag --json" "$REPO_TAGGED" nonzero "" empty next --json
+run_in_dir "unsupported flag --xml" "$REPO_TAGGED" nonzero "" empty next --xml
 run_in_dir "unsupported flag --help" "$REPO_TAGGED" nonzero "" empty next --help
 run_in_dir "unsupported flag -h" "$REPO_TAGGED" nonzero "" empty next -h
 
