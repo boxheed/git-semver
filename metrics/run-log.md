@@ -9,3 +9,4 @@
 | 2026-12-14 | WO-005 | Factory | 1 | `build=272s verify=5s qa=141s review=25s total=443s` | no | no | Shipped |
 | 2026-12-14 | WO-006 | Factory | 1 | `build=519s verify=6s qa=154s review=25s total=704s` | no | no | Shipped |
 | 2026-12-14 | WO-007 | Factory | 1 | `build=453s verify=8s qa=543s review=24s total=1028s` | no | no | Shipped |
+| 2026-12-14 | WO-008 | Factory | 1 | `build=332s verify=8s qa=228s review=26s total=594s` | no | no | Shipped |
