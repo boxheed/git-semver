@@ -9,6 +9,8 @@ relationships:
     type: derived_from
   - target: "[[references/wo-008-github-main-release-action]]"
     type: derived_from
+  - target: "[[references/wo-009-docs-readme-license-install]]"
+    type: related_to
   - target: "[[concepts/cli-architecture]]"
     type: uses
   - target: "[[concepts/structured-json-and-changelog]]"
@@ -28,8 +30,10 @@ sources:
   - "repo:git-semver/commit/5be64b82e99ea963875a8b63ca85b1ce43466666"
   - "repo:git-semver/docs/work-orders/WO-008-github-main-release-action.md"
   - "repo:git-semver/commit/763a93b75043c1051fbef707e5bba142f09243ed"
+  - "repo:git-semver/docs/work-orders/WO-009-docs-readme-license-install.md"
+  - "repo:git-semver/commit/43792bf3d8113390b3774807988016d29d266685"
 summary: >-
-    Unified self-hosting release pipeline in tools/release.sh and workflows/release.yml, combining local tag guardrails with main-branch CI releases.
+    Unified self-hosting release pipeline in tools/release.sh and workflows/release.yml, combining local tag guardrails, main-branch CI releases, and verified direct archive installation docs.
 provenance:
   extracted: 0.94
   inferred: 0.06
@@ -40,7 +44,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T21:52:56Z
-updated: 2026-12-14T23:02:07Z
+updated: 2026-12-15T08:42:45Z
 ---
 
 # Self-Hosting Release Automation & Multi-OS Packaging
@@ -76,7 +80,12 @@ updated: 2026-12-14T23:02:07Z
   1. `plan-and-tag` (`ubuntu-latest`): checks out full history and tags (`fetch-depth: 0`, `fetch-tags: true`), builds release `git-semver` in per-UID `CARGO_TARGET_DIR`, checks `git-semver next --json` (cleanly outputting `should_release=false` when `bump == null`), configures `github-actions[bot]`, runs `tools/release.sh --dry-run` and (when `dry_run != true`) `tools/release.sh` with `CI=true`, pushes `refs/tags/<tag>`, and uploads `dist/<tag>/RELEASE_NOTES.md` as artifact `release-notes`.
   2. `build-matrix`: gated on `should_release == 'true' && inputs.dry_run != true`, checks out `github.sha`, builds each of the 6 CI targets with `cargo build --release --locked --target`, packages the binary + `RELEASE_NOTES.md`, and uploads `dist-${{ matrix.target }}`.
   3. `publish-release` (`ubuntu-latest`): downloads all `dist-*` archives and `release-notes`, writes an `LC_ALL=C`-sorted `SHA256SUMS` over only `git-semver-*.tar.gz` and `git-semver-*.zip`, verifies `sha256sum -c SHA256SUMS`, and idempotently runs `gh release view`/`create`/`edit`/`upload --clobber` (setting `--prerelease` automatically when the SemVer version without `+build` contains `-`).
-- In the factory lifecycle (`run-wo.sh` -> `ship-wo.sh` -> `pull-outbox.sh`), Work Orders land on `main` untagged; pushing `main` triggers the CI release automatically, while local operators run `tools/release.sh --dry-run` to preview or `--allow-local-tag` if an explicit local tag is desired.
+- In the factory lifecycle (`run-wo.sh` -> `ship-wo.sh` -> `pull-outbox.sh`), Work Orders land on `main` untagged; pushing `main` triggers the CI release automatically, while local operators run `tools/release.sh --dry-run` to preview or `--allow-local-tag` if an explicit local tag is desired. As of [[references/wo-009-docs-readme-license-install]], `.github/workflows/release.yml` is present on `main` alongside `workflows/release.yml` (verified by `tests/acceptance/wo_009_docs_readme_license_install.sh`).
+
+### End-User Installation & Documentation (`README.md` & `LICENSE`)
+- [[references/wo-009-docs-readme-license-install]] documents end-user release consumption in `README.md` (`103` lines) alongside verbatim Apache License, Version 2.0 `LICENSE` (`202` lines), without introducing an `install.sh` script or `curl | sh` shell pipes.
+- **Direct archive + matching-line `SHA256SUMS` verification:** `README.md` instructs Linux/macOS users to download `git-semver-<tag>-<target>.tar.gz` and `SHA256SUMS` from `https://github.com/<owner>/git-semver/releases/download/<tag>/...`, verify only the downloaded archive line (`grep "  ${ARCHIVE}$" SHA256SUMS | sha256sum -c -` on Linux; `shasum -a 256 -c -` on macOS), extract `git-semver`, and install to `~/.local/bin/git-semver` or `/usr/local/bin/git-semver`, with a concise Windows `.zip`/`Get-FileHash`/`git-semver.exe` note linking to `docs/RELEASE.md` for the full target matrix.
+- **Source builds & release summary:** Documents `cargo build --release --locked` / `cargo install --path .` (highlighting empty `[dependencies]` in `Cargo.toml`), all six CLI subcommands, and the `develop` -> `main` `.github/workflows/release.yml` / `tools/release.sh` flow, enforced by `tests/docs_and_readme.rs` (`179` lines) and `tests/acceptance/wo_009_docs_readme_license_install.sh` (`410` lines).
 
 ### Design Trade-offs
 - Staging in `mktemp -d` outside `<repo>` and tagging *before* moving into `<out-dir>/<tag>/` prevents staging output from dirtying the working tree during `git-semver tag`, even when `--out-dir` targets a repo without `dist/` in `.gitignore`. ^[inferred]
@@ -99,15 +108,22 @@ updated: 2026-12-14T23:02:07Z
 - [[concepts/semver-2-0-0-core]] — canonical SemVer formatting and `--pre`/`--build` semantics
 - [[references/wo-007-release-automation]] — Work Order `WO-007` specification and merge summary
 - [[references/wo-008-github-main-release-action]] — Work Order `WO-008` unifying `tools/release.sh` and `workflows/release.yml`
+- [[references/wo-009-docs-readme-license-install]] — Work Order `WO-009` adding `README.md` (direct archive + `SHA256SUMS` install), Apache-2.0 `LICENSE`, and `tests/docs_and_readme.rs`
 
 ## Sources
 - `docs/work-orders/WO-007-release-automation.md`
 - `docs/work-orders/WO-008-github-main-release-action.md`
+- `docs/work-orders/WO-009-docs-readme-license-install.md`
 - `tools/release.sh` (commits `5be64b82e99ea963875a8b63ca85b1ce43466666`, `763a93b75043c1051fbef707e5bba142f09243ed`)
 - `workflows/release.yml` (commit `763a93b75043c1051fbef707e5bba142f09243ed`)
+- `.github/workflows/release.yml`
 - `docs/RELEASE.md` (commits `5be64b82e99ea963875a8b63ca85b1ce43466666`, `763a93b75043c1051fbef707e5bba142f09243ed`)
+- `README.md` (commit `43792bf3d8113390b3774807988016d29d266685`)
+- `LICENSE` (commit `43792bf3d8113390b3774807988016d29d266685`)
 - `.gitignore`
 - `tests/release_script.rs`
 - `tests/github_workflow.rs`
+- `tests/docs_and_readme.rs`
 - `tests/acceptance/wo_007_release_automation.sh`
 - `tests/acceptance/wo_008_github_main_release_action.sh`
+- `tests/acceptance/wo_009_docs_readme_license_install.sh`

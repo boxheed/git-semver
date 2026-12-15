@@ -1,8 +1,8 @@
 {
   "version": 1,
   "stats": {
-    "total_sources_ingested": 16,
-    "total_pages": 22
+    "total_sources_ingested": 18,
+    "total_pages": 23
   },
   "sources": {
     "repo:git-semver/docs/work-orders/WO-001-semver-core-cli.md": {
@@ -244,13 +244,37 @@
       ],
       "source_type": "data",
       "project": "git-semver"
+    },
+    "repo:git-semver/docs/work-orders/WO-009-docs-readme-license-install.md": {
+      "content_hash": "sha256:61579e3398b580d6fda20a689af6a66f918dc06e5123a3e806109898f8cfabe3",
+      "last_ingested": "2026-12-15T08:42:45Z",
+      "pages_produced": [
+        "concepts/cli-architecture.md",
+        "concepts/release-automation.md",
+        "modules/release.md",
+        "references/wo-009-docs-readme-license-install.md"
+      ],
+      "source_type": "document",
+      "project": "git-semver"
+    },
+    "repo:git-semver/commit/43792bf3d8113390b3774807988016d29d266685": {
+      "content_hash": "sha256:50b5e1985521397219c1d17eeb0f5a97b027bd584a065ae884c2eeac85f5d52e",
+      "last_ingested": "2026-12-15T08:42:45Z",
+      "pages_produced": [
+        "concepts/cli-architecture.md",
+        "concepts/release-automation.md",
+        "modules/release.md",
+        "references/wo-009-docs-readme-license-install.md"
+      ],
+      "source_type": "data",
+      "project": "git-semver"
     }
   },
   "projects": {
     "git-semver": {
       "source_repo": "repo:git-semver",
-      "last_synced": "2026-12-14T23:02:07Z",
-      "last_commit_synced": "763a93b75043c1051fbef707e5bba142f09243ed",
+      "last_synced": "2026-12-15T08:42:45Z",
+      "last_commit_synced": "43792bf3d8113390b3774807988016d29d266685",
       "pages_in_vault": [
         "concepts/semver-2-0-0-core.md",
         "concepts/cli-architecture.md",
@@ -273,7 +297,8 @@
         "references/wo-005-tag-command.md",
         "references/wo-006-json-and-changelog.md",
         "references/wo-007-release-automation.md",
-        "references/wo-008-github-main-release-action.md"
+        "references/wo-008-github-main-release-action.md",
+        "references/wo-009-docs-readme-license-install.md"
       ]
     }
   }

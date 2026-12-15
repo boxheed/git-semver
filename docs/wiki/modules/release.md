@@ -17,20 +17,28 @@ relationships:
     type: derived_from
   - target: "[[references/wo-008-github-main-release-action]]"
     type: derived_from
+  - target: "[[references/wo-009-docs-readme-license-install]]"
+    type: related_to
 sources:
   - "repo:git-semver/tools/release.sh"
   - "repo:git-semver/workflows/release.yml"
   - "repo:git-semver/docs/RELEASE.md"
+  - "repo:git-semver/README.md"
+  - "repo:git-semver/LICENSE"
   - "repo:git-semver/tests/release_script.rs"
   - "repo:git-semver/tests/github_workflow.rs"
+  - "repo:git-semver/tests/docs_and_readme.rs"
   - "repo:git-semver/tests/acceptance/wo_007_release_automation.sh"
   - "repo:git-semver/tests/acceptance/wo_008_github_main_release_action.sh"
+  - "repo:git-semver/tests/acceptance/wo_009_docs_readme_license_install.sh"
   - "repo:git-semver/docs/work-orders/WO-007-release-automation.md"
   - "repo:git-semver/commit/5be64b82e99ea963875a8b63ca85b1ce43466666"
   - "repo:git-semver/docs/work-orders/WO-008-github-main-release-action.md"
   - "repo:git-semver/commit/763a93b75043c1051fbef707e5bba142f09243ed"
+  - "repo:git-semver/docs/work-orders/WO-009-docs-readme-license-install.md"
+  - "repo:git-semver/commit/43792bf3d8113390b3774807988016d29d266685"
 summary: >-
-    Self-hosting release script tools/release.sh (486 lines), GitHub Actions workflow workflows/release.yml (321 lines), docs/RELEASE.md (133 lines), and test suites.
+    Self-hosting release script tools/release.sh (486 lines), workflows/release.yml (321 lines), docs/RELEASE.md (133 lines), README.md (103 lines), Apache-2.0 LICENSE, and tests.
 provenance:
   extracted: 0.94
   inferred: 0.06
@@ -41,7 +49,7 @@ lifecycle_changed: 2026-12-14
 tier: supporting
 valid_from: 2026-12-14
 created: 2026-12-14T21:52:56Z
-updated: 2026-12-14T23:02:07Z
+updated: 2026-12-15T08:42:45Z
 ---
 
 # Module: `tools/release.sh` & `workflows/release.yml`
@@ -74,9 +82,10 @@ updated: 2026-12-14T23:02:07Z
 - **`plan-and-tag` (`ubuntu-latest`):** Uses `actions/checkout@v4` (`fetch-depth: 0`, `fetch-tags: true`), `dtolnay/rust-toolchain@stable` (`components: rustfmt, clippy`), and `cargo build --release --locked` with `CARGO_TARGET_DIR="/tmp/cargo-target-$(id -u)"`. Queries `git-semver next --json`; exits `0` cleanly with `should_release=false` when `bump == null`; otherwise configures `github-actions[bot]`, runs `tools/release.sh --dry-run` (cross-checking `Tag:`/`Version:` against `.next` and setting `prerelease=true` when `VERSION%%+*` contains `-`), executes `tools/release.sh` (`CI=true`) and `git push origin "refs/tags/${TAG}"` when `dry_run != true`, and uploads `dist/<tag>/RELEASE_NOTES.md` as `release-notes`.
 - **`build-matrix` & `publish-release`:** `build-matrix` builds 6 targets (`x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl` + `musl-tools`, `aarch64-unknown-linux-gnu` on `ubuntu-24.04-arm`, `x86_64-apple-darwin` & `aarch64-apple-darwin` on `macos-latest`, `x86_64-pc-windows-msvc` on `windows-latest` using PowerShell `Compress-Archive`) at `github.sha` and uploads `dist-${{ matrix.target }}`. `publish-release` downloads all `dist-*` and `release-notes` artifacts, writes `LC_ALL=C`-sorted `SHA256SUMS` over release archives only, runs `sha256sum -c SHA256SUMS`, and idempotently invokes `gh release view`/`edit`/`upload --clobber`/`create`.
 
-### Integration & Acceptance Verification (`tests/release_script.rs`, `tests/github_workflow.rs`, `wo_007`, `wo_008`)
+### Integration, Documentation & Acceptance Verification (`tests/release_script.rs`, `tests/github_workflow.rs`, `tests/docs_and_readme.rs`, `wo_007`–`wo_009`)
 - `tests/release_script.rs` (`489` lines) strips ambient `CI` (`cmd.env_remove("CI")`) in `run_release()` by default so tests stay deterministic inside GitHub Actions (`CI=true`), uses `TempDir` and `env!("CARGO_BIN_EXE_git-semver")`, exercises the local guardrail (`local_guardrail_blocks_unflagged_release_and_allows_ci_or_flag` via `StubEnv::run_local` and `CI=true`), and retains all `WO-007` `StubEnv` + `end_to_end_real_host_cargo_build` coverage.
 - `tests/github_workflow.rs` (`319` lines, `std`-only) validates `< 500`-line bounds, no tab indentation, `bash -n tools/release.sh`, workflow triggers/permissions/concurrency, zero `${{` inside `run:` blocks, all three job contracts, and `docs/RELEASE.md` activation coverage.
+- `tests/docs_and_readme.rs` (`179` lines, `std`-only) and `tests/acceptance/wo_009_docs_readme_license_install.sh` (`410` lines) verify `README.md` (`103` lines) and verbatim Apache-2.0 `LICENSE` (`202` lines) remain under `500` lines, enforce the absence of `install.sh` and `| sh`/`| bash` pipes, validate direct archive + matching-line `SHA256SUMS` verification (`grep "  ${ARCHIVE}$" SHA256SUMS | sha256sum -c -` / `shasum -a 256 -c -`, Windows `.zip`/`Get-FileHash`), `cargo` build instructions, CLI subcommand examples, `.github/workflows/release.yml` + `tools/release.sh --dry-run`/`--allow-local-tag` release documentation linking `docs/RELEASE.md`, and empty `[dependencies]` in `Cargo.toml`.
 - `tests/acceptance/wo_007_release_automation.sh` (`696` lines, unsetting ambient `CI` and passing `--allow-local-tag` on non-dry-run cases) and `tests/acceptance/wo_008_github_main_release_action.sh` (`622` lines) independently test all acceptance scenarios in isolated `mktemp -d` repositories.
 
 ## Open Questions
@@ -89,14 +98,21 @@ updated: 2026-12-14T23:02:07Z
 - [[concepts/git-tag-creation]] — pre-flight guardrails and `--dry-run` behavior leveraged in Step 2 & Step 7
 - [[references/wo-007-release-automation]] — Work Order `WO-007` specification and merge record
 - [[references/wo-008-github-main-release-action]] — Work Order `WO-008` specification and merge record
+- [[references/wo-009-docs-readme-license-install]] — Work Order `WO-009` adding `README.md`, Apache-2.0 `LICENSE`, and `tests/docs_and_readme.rs`
 
 ## Sources
 - `tools/release.sh` (commits `5be64b82e99ea963875a8b63ca85b1ce43466666`, `763a93b75043c1051fbef707e5bba142f09243ed`)
 - `workflows/release.yml` (commit `763a93b75043c1051fbef707e5bba142f09243ed`)
+- `.github/workflows/release.yml`
 - `docs/RELEASE.md` (commits `5be64b82e99ea963875a8b63ca85b1ce43466666`, `763a93b75043c1051fbef707e5bba142f09243ed`)
+- `README.md` (commit `43792bf3d8113390b3774807988016d29d266685`)
+- `LICENSE` (commit `43792bf3d8113390b3774807988016d29d266685`)
 - `tests/release_script.rs` (commits `5be64b82e99ea963875a8b63ca85b1ce43466666`, `763a93b75043c1051fbef707e5bba142f09243ed`)
 - `tests/github_workflow.rs` (commit `763a93b75043c1051fbef707e5bba142f09243ed`)
+- `tests/docs_and_readme.rs` (commit `43792bf3d8113390b3774807988016d29d266685`)
 - `tests/acceptance/wo_007_release_automation.sh` (commits `5be64b82e99ea963875a8b63ca85b1ce43466666`, `763a93b75043c1051fbef707e5bba142f09243ed`)
 - `tests/acceptance/wo_008_github_main_release_action.sh` (commit `763a93b75043c1051fbef707e5bba142f09243ed`)
+- `tests/acceptance/wo_009_docs_readme_license_install.sh` (commit `43792bf3d8113390b3774807988016d29d266685`)
 - `docs/work-orders/WO-007-release-automation.md`
 - `docs/work-orders/WO-008-github-main-release-action.md`
+- `docs/work-orders/WO-009-docs-readme-license-install.md`
