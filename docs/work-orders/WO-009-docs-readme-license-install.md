@@ -1,6 +1,6 @@
 # WO-009: README & Apache-2.0 License
 
-- **Status:** Approved
+- **Status:** Done
 - **Branch:** `feat/wo-009-docs-readme-license-install`
 
 ## Goal
@@ -41,13 +41,13 @@ Add a clear, direct `README.md` (with explicit direct-download + checksum verifi
 - Uses Rust `std` only; verifies `README.md` and `LICENSE` exist and stay under `500` lines, `install.sh` does not exist at the repository root, `LICENSE` contains Apache License, Version 2.0 terms and appendix, `README.md` includes direct release archive + `SHA256SUMS` verification commands (and does not recommend `install.sh` or `curl | sh` pipes), `cargo` build instructions, all six CLI subcommands, and Apache-2.0 licensing, and `Cargo.toml` has empty `[dependencies]`.
 
 ## Acceptance Criteria
-- [ ] `README.md` exists at the repository root, is strictly under `500` lines, and provides a clear overview, direct Linux/macOS release archive + `SHA256SUMS` download and verification commands (`<owner>/git-semver`, matching-line checksum check, no `install.sh` or `curl | sh` pipes), a concise Windows `.zip`/`Get-FileHash` note with a link to `docs/RELEASE.md` for the full target matrix, `cargo` source build instructions, CLI subcommand examples (`parse`, `bump`, `current`, `next`, `tag`, `changelog`, `--json`, `-h`/`--help`, `-V`/`--version`), release workflow summary (`develop` -> `main`, `.github/workflows/release.yml`, and `tools/release.sh`), and Apache-2.0 license notice.
-- [ ] `LICENSE` exists at the repository root, is strictly under `500` lines, and contains the full verbatim Apache License, Version 2.0 text and appendix.
-- [ ] No `install.sh` script exists at the repository root.
-- [ ] `tests/docs_and_readme.rs` exists, is strictly under `500` lines, uses Rust `std` only, enforces the checks above (including absence of `install.sh` and `curl | sh`), and passes under `cargo test` and `./scripts/verify.sh`.
-- [ ] `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`, `Cargo.toml` `[dependencies]` stays empty, and no protected or untouched paths are modified.
+- [x] `README.md` exists at the repository root, is strictly under `500` lines, and provides a clear overview, direct Linux/macOS release archive + `SHA256SUMS` download and verification commands (`<owner>/git-semver`, matching-line checksum check, no `install.sh` or `curl | sh` pipes), a concise Windows `.zip`/`Get-FileHash` note with a link to `docs/RELEASE.md` for the full target matrix, `cargo` source build instructions, CLI subcommand examples (`parse`, `bump`, `current`, `next`, `tag`, `changelog`, `--json`, `-h`/`--help`, `-V`/`--version`), release workflow summary (`develop` -> `main`, `.github/workflows/release.yml`, and `tools/release.sh`), and Apache-2.0 license notice.
+- [x] `LICENSE` exists at the repository root, is strictly under `500` lines, and contains the full verbatim Apache License, Version 2.0 text and appendix.
+- [x] No `install.sh` script exists at the repository root.
+- [x] `tests/docs_and_readme.rs` exists, is strictly under `500` lines, uses Rust `std` only, enforces the checks above (including absence of `install.sh` and `curl | sh`), and passes under `cargo test` and `./scripts/verify.sh`.
+- [x] `./scripts/verify.sh` (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) exits `0`, `Cargo.toml` `[dependencies]` stays empty, and no protected or untouched paths are modified.
 
 ## Verification
-- **`./scripts/verify.sh`:** Pending
-- **`/factory-qa` Verdict:** Pending
-- **`/factory-review` Verdict:** Pending
+- **`./scripts/verify.sh`:** PASS (10s) (commit `2f7bc22`)
+- **`/factory-qa` Verdict:** PASS (model: `gemini-4-hydrogen-high`)
+- **`/factory-review` Verdict:** APPROVE (model: `claude-sonnet-5-5-medium`)
