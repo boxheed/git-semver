@@ -8,7 +8,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export CARGO_TARGET_DIR="/tmp/cargo-target-$(id -u)"
 
 RELEASE_SH="$REPO_ROOT/tools/release.sh"
-WORKFLOW_YML="$REPO_ROOT/workflows/release.yml"
+if [[ -f "$REPO_ROOT/.github/workflows/release.yml" ]]; then
+  WORKFLOW_YML="$REPO_ROOT/.github/workflows/release.yml"
+else
+  WORKFLOW_YML="$REPO_ROOT/workflows/release.yml"
+fi
 RELEASE_DOC="$REPO_ROOT/docs/RELEASE.md"
 
 TMP_DIR="$(mktemp -d)"

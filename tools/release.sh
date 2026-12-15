@@ -312,7 +312,8 @@ if [[ -e "$FINAL_OUT_DIR" ]]; then
 fi
 
 # Target discovery
-HOST_TARGET="$("$RUSTC_BIN" -vV | awk '/^host:[[:space:]]+/ { print $2; exit }')"
+rustc_vv="$("$RUSTC_BIN" -vV)"
+HOST_TARGET="$(awk '/^host:[[:space:]]+/ && !found { print $2; found=1 }' <<< "$rustc_vv")"
 HOST_TARGET="${HOST_TARGET%$'\r'}"
 [[ -n "$HOST_TARGET" ]] || die "failed to detect host target triple from '$RUSTC_BIN -vV'"
 

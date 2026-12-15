@@ -107,13 +107,26 @@ fn assert_contains_all(haystack: &str, needles: &[&str], ctx: &str) {
     }
 }
 
+fn workflow_rel_path() -> &'static str {
+    if repo_path(".github/workflows/release.yml").is_file() {
+        ".github/workflows/release.yml"
+    } else {
+        "workflows/release.yml"
+    }
+}
+
 #[test]
 fn workflow_metadata_triggers_and_shell_hygiene() {
-    let yml = read_checked("workflows/release.yml");
-    assert!(!yml.contains('\t'), "workflows/release.yml contains tabs");
+    let wf_rel = workflow_rel_path();
+    let yml = read_checked(wf_rel);
+    assert!(!yml.contains('\t'), "{wf_rel} contains tabs");
 
     let script_path = repo_path("tools/release.sh");
-    let _ = read_checked("tools/release.sh");
+    let release_sh = read_checked("tools/release.sh");
+    assert!(
+        !release_sh.contains("| awk '/^host:[[:space:]]+/ { print $2; exit }'"),
+        "tools/release.sh must not close rustc -vV pipe early under pipefail"
+    );
     let bash_check = Command::new("bash")
         .arg("-n")
         .arg(&script_path)
@@ -184,12 +197,16 @@ fn workflow_metadata_triggers_and_shell_hygiene() {
             !block.contains("${{"),
             "unsafe expression interpolation inside run block:\n{block}"
         );
+        assert!(
+            !block.contains("| head -n 1") && !block.contains("; exit }'"),
+            "early-closing pipe under pipefail risks SIGPIPE (exit 141):\n{block}"
+        );
     }
 }
 
 #[test]
 fn workflow_jobs_cover_plan_matrix_and_publish_contract() {
-    let yml = read_checked("workflows/release.yml");
+    let yml = read_checked(workflow_rel_path());
     let jobs = top_level_section(&yml, "jobs");
 
     let plan = job_section(jobs, "plan-and-tag");

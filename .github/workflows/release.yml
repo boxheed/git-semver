@@ -114,8 +114,8 @@ jobs:
           dry_run_output="$(tools/release.sh --dry-run "${RELEASE_ARGS[@]}")"
           printf '%s\n' "${dry_run_output}"
 
-          TAG="$(printf '%s\n' "${dry_run_output}" | sed -n 's/^Tag: //p' | head -n 1)"
-          VERSION="$(printf '%s\n' "${dry_run_output}" | awk '/^Version: / { print $2; exit }')"
+          TAG="$(awk '/^Tag: / && !found { sub(/^Tag: /, ""); print; found=1 }' <<< "${dry_run_output}")"
+          VERSION="$(awk '/^Version: / && !found { print $2; found=1 }' <<< "${dry_run_output}")"
           NEXT_VERSION="$(printf '%s\n' "${next_json}" | jq -r '.next')"
 
           if [[ -z "${TAG}" || -z "${VERSION}" || "${VERSION}" != "${NEXT_VERSION}" ]]; then
